@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false, "cache": { "enabled": false } },
+  "projects": {
+    "storefront": {
+      "projectType": "application",
+      "root": "storefront",
+      "sourceRoot": "storefront/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "storefront/src/bootstrap.ts",
+            "server": "storefront/src/main.server.ts",
+            "ssr": { "entry": "storefront/src/server.ts" },
+            "outputMode": "server",
+            "outputPath": "dist/storefront",
+            "outputHashing": "all",
+            "index": "storefront/src/index.html",
+            "security": { "allowedHosts": ["localhost", "127.0.0.1"] },
+            "tsConfig": "storefront/tsconfig.app.json",
+            "assets": [{ "glob": "**/*", "input": "storefront/public" }],
+            "styles": ["storefront/src/styles.css"],
+            "optimization": { "scripts": true, "styles": true, "fonts": false }
+          }
+        }
+      }
+    },
+    "admin": {
+      "projectType": "application",
+      "root": "admin",
+      "sourceRoot": "admin/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "admin/src/main.ts",
+            "outputPath": "dist/admin",
+            "index": "admin/src/index.html",
+            "tsConfig": "admin/tsconfig.app.json",
+            "assets": [{ "glob": "**/*", "input": "admin/public" }],
+            "styles": ["admin/src/styles.css"],
+            "serviceWorker": "admin/ngsw-config.json",
+            "optimization": { "scripts": true, "styles": true, "fonts": false }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "buildTarget": "admin:build" }
+        }
+      }
+    }
+  }
+}

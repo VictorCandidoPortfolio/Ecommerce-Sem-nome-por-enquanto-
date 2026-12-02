@@ -1,0 +1,73 @@
+name: vira-rua
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: comercio
+      MYSQL_USER: comercio
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-vira-rua-local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-vira-rua-root-local}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'mysql --protocol=tcp -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/comercio?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED
+      SPRING_DATASOURCE_USERNAME: comercio
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-vira-rua-local}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-gestao@virarua.test}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-ViraRua!2026}
+      CPF_SECRET: ${CPF_SECRET:-vira-rua-chave-cpf-demo-local}
+      RESERVA_MINUTOS: ${RESERVA_MINUTOS:-15}
+    ports:
+      - '127.0.0.1:${API_PORT:-8082}:8080'
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://localhost:8080/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+  storefront:
+    build:
+      context: .
+      target: storefront
+      dockerfile: infrastructure/frontend.Dockerfile
+    environment:
+      API_ORIGIN: http://backend:8080
+      PORT: 4000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${STORE_PORT:-8080}:4000'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/catalogo/banner').then(r => {if (!r.ok) process.exit(1)}).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  admin:
+    build:
+      context: .
+      target: admin
+      dockerfile: infrastructure/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${ADMIN_PORT:-8081}:80'
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1/']
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  mysql-data:

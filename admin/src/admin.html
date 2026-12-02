@@ -1,0 +1,298 @@
+@if (!user()) {
+  <main class="auth">
+    <div class="auth-visual"><span>VIRA<b>✳</b>RUA</span><div>GESTÃO<br>DA LOJA<span>.</span></div></div>
+    <section>
+      <p class="eyebrow">OPERAÇÃO VIRA RUA</p><h1>Acessar gestão</h1>
+      <form class="form" (ngSubmit)="login()" #signin="ngForm">
+        <label>E-mail<input type="email" name="email" [(ngModel)]="auth.email" autocomplete="username" required></label>
+        <label>Senha<input type="password" name="senha" [(ngModel)]="auth.senha" autocomplete="current-password" required></label>
+        @if (error()) { <p class="alert" role="alert">{{error()}}</p> }
+        <button class="primary" [disabled]="busy() || signin.invalid">Entrar</button>
+      </form>
+    </section>
+  </main>
+} @else {
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="logo">VIRA<span>✳</span>RUA</div>
+      <nav aria-label="Gestão">
+        @for (item of accessible(); track item.id) {
+          <button [class.selected]="tab()===item.id" [attr.aria-current]="tab()===item.id ? 'page' : null" [disabled]="busy()" (click)="select(item.id)">
+            <span aria-hidden="true">{{item.icon}}</span>{{item.label}}
+          </button>
+        }
+      </nav>
+      <div class="operator"><strong>{{user()?.nome}}</strong><button (click)="logout()">Sair</button></div>
+    </aside>
+    <main>
+      <header class="page-head"><div><p class="eyebrow">GESTÃO DA LOJA</p><h1>{{caption()}}</h1></div><button class="outline" [disabled]="busy()" (click)="refresh()">Atualizar</button></header>
+      @if (!online()) { <p class="alert" role="alert">Conexão indisponível. Vendas e alterações exigem conexão com o servidor.</p> }
+      @if (error()) { <p class="alert" role="alert">{{error()}}</p> }
+      @if (success()) { <p class="success" role="status">{{success()}}</p> }
+      @if (busy()) { <p class="busy" role="status">Processando…</p> }
+
+      @switch (tab()) {
+        @case ('dashboard') {
+          <div class="toolbar">
+            <label>Período <select [(ngModel)]="range" (ngModelChange)="refresh()"><option [ngValue]="7">7 dias</option><option [ngValue]="30">30 dias</option><option [ngValue]="90">90 dias</option></select></label>
+            <label>Canal do CSV <select [(ngModel)]="channel"><option>TODOS</option><option>ONLINE</option><option>PDV</option></select></label>
+            <button class="outline" [disabled]="busy()" (click)="download()">Exportar CSV</button>
+          </div>
+          @if (dashboard(); as data) {
+            <section class="metrics" aria-label="Indicadores">
+              <article><span>Total recebido hoje</span><strong>{{currency(data.hoje.pago)}}</strong><small>{{data.hoje.pedidos}} pedidos pagos</small></article>
+              <article><span>Total recebido no período</span><strong>{{currency(data.periodo.pago)}}</strong><small>{{data.periodo.pedidos}} pedidos pagos</small></article>
+              <article><span>Aguardando aceite</span><strong>{{data.aguardandoAceite}}</strong><small>Pedidos online pagos</small></article>
+              <article><span>Reembolsos do período</span><strong>{{currency(data.periodo.reembolsos)}}</strong><small>Operações processadas</small></article>
+            </section>
+            <div class="grid-two">
+              <section class="card">
+                <h2>Resumo comercial</h2>
+                <dl><div><dt>Vendas brutas</dt><dd>{{currency(data.periodo.bruto)}}</dd></div><div><dt>Descontos</dt><dd>{{currency(data.periodo.descontos)}}</dd></div>
+                  <div><dt>Receita de frete</dt><dd>{{currency(data.periodo.frete)}}</dd></div><div><dt>Custo conhecido nas vendas concluídas</dt><dd>{{currency(data.periodo.custoConhecido)}}</dd></div></dl>
+                @if (data.periodo.unidadesSemCusto) { <p class="alert">Margem incompleta. {{data.periodo.unidadesSemCusto}} unidade(s) sem custo registrado.</p> }
+              </section>
+              <section class="card"><h2>Vendas por canal</h2><dl>@for (row of data.canais; track row.canal) { <div><dt>{{status(row.canal)}} · {{row.pedidos}} pedidos</dt><dd>{{currency(row.valor)}}</dd></div> } @empty { <p class="muted">Sem vendas pagas no período.</p> }</dl></section>
+              <section class="card"><h2>Baixo estoque</h2><dl>@for (row of data.baixoEstoque; track row.sku) { <div><dt>{{row.nome}} <small>{{row.sku}}</small></dt><dd>{{row.disponivel}} un.</dd></div> } @empty { <p class="muted">Nenhum alerta de estoque.</p> }</dl></section>
+              <section class="card"><h2>Mais vendidos</h2><dl>@for (row of data.destaques; track row.nome) { <div><dt>{{row.nome}}</dt><dd>{{row.unidades}} un.</dd></div> } @empty { <p class="muted">Sem vendas para exibir.</p> }</dl></section>
+            </div>
+          }
+        }
+        @case ('pedidos') {
+          <div class="grid-two orders-grid">
+            <section class="card table-wrap"><h2>Pedidos recentes</h2>
+              <table><thead><tr><th>Pedido</th><th>Canal</th><th>Status</th><th>Total</th></tr></thead><tbody>
+                @for (row of orders(); track row.id) {
+                  <tr><td><button class="link" [disabled]="busy()" (click)="openOrder(row.id)">{{row.numero}}</button><small>{{row.cliente || date(row.criadoEm)}}</small></td><td>{{status(row.canal)}}</td><td><span class="badge">{{status(row.status)}}</span></td><td>{{currency(row.total)}}</td></tr>
+                } @empty { <tr><td colspan="4" class="muted">Nenhum pedido registrado.</td></tr> }
+              </tbody></table>
+            </section>
+            @if (order(); as current) {
+              <section class="card"><div class="card-head"><h2>{{current.numero}}</h2><button class="outline compact" (click)="order.set(null)">Fechar</button></div>
+                <p><span class="badge">{{status(current.status)}}</span> {{currency(current.total)}}</p>
+                @if (delivery(current)) { <p class="muted">{{delivery(current)}}</p> }
+                @if (current.entrega?.rastreio) { <p>Rastreio · {{current.entrega?.rastreio}}</p> }
+                <dl>@for (item of current.itens; track item.id) { <div><dt>{{item.quantidade}} × {{item.nome}} <small>{{item.sku}}</small></dt><dd>{{currency(item.total)}}</dd></div> }</dl>
+                @if (current.pagamentos.length) { <h3>Pagamentos</h3><dl>@for (payment of current.pagamentos; track $index) { <div><dt>{{status(payment.metodo)}} · {{status(payment.status)}}</dt><dd>{{currency(payment.valor)}}</dd></div> }</dl> }
+                @if (current.historico.length) { <h3>Histórico</h3><ol class="history">@for (entry of current.historico; track $index) { <li>{{status(entry.status)}} <small>{{date(entry.ocorridoEm)}}</small></li> }</ol> }
+                @if (nextStatus(current); as next) {
+                  <div class="form">
+                    @if (next==='A_CAMINHO') { <label>Código de rastreio<input [(ngModel)]="tracking" maxlength="120"></label> }
+                    <button class="primary" [disabled]="busy()" (click)="advance(current)">{{next==='ACEITO'?'Aceitar pedido':next==='EM_PREPARO'?'Iniciar preparo':next==='A_CAMINHO'?'Despachar':'Confirmar entrega'}}</button>
+                  </div>
+                }
+              </section>
+            }
+          </div>
+        }
+        @case ('catalogo') {
+          <div class="toolbar"><input aria-label="Buscar produto" placeholder="Buscar por nome ou SKU" [ngModel]="search()" (ngModelChange)="search.set($event)"><button class="primary" (click)="product()">Novo produto</button></div>
+          @if (editProduct()!==undefined) {
+            <section class="card editor"><div class="card-head"><h2>{{editProduct()?'Editar produto':'Novo produto'}}</h2><button class="outline compact" (click)="editProduct.set(undefined)">Fechar</button></div>
+              <form class="form columns" (ngSubmit)="saveProduct()" #edit="ngForm">
+                <label>Nome<input [ngModel]="productForm.nome" (ngModelChange)="productSlug($event)" name="nome" maxlength="100" required></label>
+                <label>Identificador na URL<input [(ngModel)]="productForm.slug" name="slug" maxlength="110" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required></label>
+                <label class="span">Descrição<textarea [(ngModel)]="productForm.descricao" name="descricao" required maxlength="5000"></textarea></label>
+                <label>Marca<select [(ngModel)]="productForm.marcaId" name="marca"><option [ngValue]="null">Sem marca</option>@for (m of refs().marcas; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                <label>Fornecedor<select [(ngModel)]="productForm.fornecedorId" name="fornecedor"><option [ngValue]="null">Sem fornecedor</option>@for (m of refs().fornecedores ?? []; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                <label>Categorias<select multiple [(ngModel)]="productForm.categorias" name="categorias" required>@for (m of refs().categorias; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                <label>Coleções<select multiple [(ngModel)]="productForm.colecoes" name="colecoes">@for (m of refs().colecoes; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                <label>Preço base (R$)<input type="number" min="0.01" step=".01" [(ngModel)]="productForm.precoBase" name="preco"></label>
+                <div class="inline">
+                  <label class="check"><input type="checkbox" [(ngModel)]="productForm.ativo" name="ativo" [disabled]="editProduct()===null"> Publicado</label>
+                  <label class="check"><input type="checkbox" [(ngModel)]="productForm.destaque" name="destaque"> Destaque</label>
+                </div>
+                <label class="span">Imagens (uma URL HTTPS ou caminho /media/ por linha)<textarea [(ngModel)]="productForm.imagens" name="imagens" placeholder="/media/camiseta.jpg"></textarea></label>
+                <button class="primary" [disabled]="busy() || edit.invalid">Salvar produto</button>
+              </form>
+            </section>
+          }
+          @if (editVariant(); as current) {
+            <section class="card editor"><div class="card-head"><h2>{{current.variant?'Editar variação':'Nova variação'}}</h2><button class="outline compact" (click)="editVariant.set(null)">Fechar</button></div>
+              <form class="form columns" (ngSubmit)="saveVariant()" #variantEdit="ngForm">
+                <label>SKU<input [(ngModel)]="variantForm.sku" name="sku" maxlength="60" required></label>
+                <label>Código de barras<input [(ngModel)]="variantForm.codigoBarras" name="codigo" maxlength="60"></label>
+                <label>Preço próprio (R$)<input type="number" min=".01" step=".01" [(ngModel)]="variantForm.preco" name="preco"></label>
+                <label>Alerta abaixo de<input type="number" min="0" max="999999" [(ngModel)]="variantForm.limiteBaixo" name="limite" required></label>
+                @for (group of attrGroups(); track group[0]) {
+                  <label>{{group[1]}}<select [(ngModel)]="variantForm.valores[group[0]]" [name]="'attr'+group[0]">
+                    <option [ngValue]="null">Sem valor</option>
+                    @for (value of refs().atributos; track value.id) { @if (value.atributoId===group[0]) { <option [ngValue]="value.id">{{value.valor}}</option> } }
+                  </select></label>
+                }
+                <label class="check"><input type="checkbox" [(ngModel)]="variantForm.ativo" name="ativo"> Variação ativa</label>
+                <button class="primary" [disabled]="busy() || variantEdit.invalid">Salvar variação</button>
+              </form>
+            </section>
+          }
+          <section class="card">
+            @for (p of visibleProducts(); track p.id) {
+              <details class="product-group">
+                <summary><span>{{p.nome}} <small>{{p.ativo?'Publicado':'Rascunho'}}</small></span><span>{{p.variacoes.length}} variações</span></summary>
+                <div class="inline"><button class="outline compact" (click)="product(p)">Editar produto</button><button class="outline compact" (click)="variant(p)">Nova variação</button></div>
+                @for (v of p.variacoes; track v.id) { <div class="row-line"><span>{{v.sku}} · {{attrs(v)}} <small>{{v.ativo?'Ativa':'Inativa'}} · {{v.disponivel}} disponíveis</small></span><button class="link" (click)="variant(p,v)">Editar</button></div> }
+              </details>
+            } @empty { <p class="muted">Nenhum produto encontrado.</p> }
+          </section>
+          <section class="grid-two editor">
+            <details class="card"><summary>Cadastrar categoria</summary>
+              <form class="form" (ngSubmit)="saveCategory()" #catForm="ngForm">
+                <label>Nome<input [(ngModel)]="categoryForm.nome" name="nome" required maxlength="100"></label>
+                <label>Identificador na URL<input [(ngModel)]="categoryForm.slug" name="slug" required maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label>
+                <label>Categoria superior<select [(ngModel)]="categoryForm.paiId" name="categoria"><option [ngValue]="null">Nenhuma</option>@for (c of refs().categorias; track c.id) { <option [ngValue]="c.id">{{c.nome}}</option> }</select></label>
+                <button class="outline" [disabled]="busy() || catForm.invalid">Adicionar categoria</button>
+              </form>
+            </details>
+            <details class="card"><summary>Cadastrar fornecedor</summary>
+              <form class="form" (ngSubmit)="saveSupplier()" #supplier="ngForm">
+                <label>Nome<input [(ngModel)]="supplierForm.nome" name="nome" maxlength="100" required></label>
+                <label>E-mail<input name="email" type="email" [(ngModel)]="supplierForm.email" maxlength="254"></label>
+                <button class="outline" [disabled]="busy() || supplier.invalid">Adicionar fornecedor</button>
+              </form>
+            </details>
+          </section>
+        }
+        @case ('estoque') {
+          <div class="toolbar"><input aria-label="Buscar pelo nome ou SKU" placeholder="Buscar por nome ou SKU" [ngModel]="search()" (ngModelChange)="search.set($event)"></div>
+          @if (editStock(); as row) {
+            <section class="card editor"><div class="card-head"><h2>{{row.product.nome}} · {{row.variant.sku}}</h2><button class="outline compact" (click)="editStock.set(null)">Fechar</button></div>
+              <form class="form columns" (ngSubmit)="adjustStock()" #stockEdit="ngForm">
+                <label>Quantidade de ajuste<input type="number" [(ngModel)]="stockForm.quantidade" name="quantidade" required min="-999999" max="999999"></label>
+                <label>Custo unitário de entrada (opcional)<input type="number" [(ngModel)]="stockForm.custoEntrada" name="custo" min="0" step=".000001" [disabled]="stockForm.quantidade<=0"></label>
+                <label class="span">Motivo<input [(ngModel)]="stockForm.motivo" name="motivo" maxlength="255" required></label>
+                <button class="primary" [disabled]="busy() || stockEdit.invalid || !stockForm.quantidade">Registrar ajuste</button>
+              </form>
+              <h3>Histórico de movimentos</h3>
+              <div class="table-wrap"><table><thead><tr><th>Movimento</th><th>Físico</th><th>Reservado</th><th>Motivo</th></tr></thead><tbody>
+                @for (entry of stockLog(); track $index) {
+                  <tr><td>{{entry.tipo}} <small>{{date(entry.criadoEm)}} @if(entry.responsavel){ · {{entry.responsavel}} }</small></td><td>{{entry.fisico}}</td><td>{{entry.reservado}}</td><td>{{entry.motivo || '—'}}</td></tr>
+                } @empty { <tr><td colspan="4" class="muted">Nenhum movimento registrado.</td></tr> }
+              </tbody></table></div>
+            </section>
+          }
+          <section class="card table-wrap"><table><thead><tr><th>Produto e SKU</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Custo médio</th><th>Ação</th></tr></thead><tbody>
+            @for (row of stock(); track row.variant.id) {
+              <tr><td>{{row.product.nome}}<small>{{row.variant.sku}} · {{attrs(row.variant)}}</small></td><td>{{row.variant.fisico}}</td><td>{{row.variant.reservado}}</td>
+                <td><span class="badge" [class.attention]="row.variant.disponivel<=(row.variant.limiteBaixo ?? 0)">{{row.variant.disponivel}}</span></td>
+                <td>{{row.variant.custo==null?'Desconhecido':currency(row.variant.custo)}}</td><td><button class="link" [disabled]="busy()" (click)="inspectStock(row)">Ajuste e histórico</button></td></tr>
+            } @empty { <tr><td colspan="6" class="muted">Nenhuma variação encontrada.</td></tr> }
+          </tbody></table></section>
+        }
+        @case ('pdv') {
+          @if (register()?.aberto!==true) { <p class="alert">O caixa está fechado. <button class="link" [disabled]="busy()" (click)="select('caixa')">Abrir sessão</button></p> }
+          <div class="grid-two">
+            <section class="card">
+              <h2>Produtos</h2>
+              <form class="toolbar" (ngSubmit)="scan()"><input aria-label="Buscar por nome, SKU ou código de barras" placeholder="Nome, SKU ou código de barras" name="busca" [ngModel]="posTerm()" (ngModelChange)="posTerm.set($event)"><button class="outline" [disabled]="!register()?.aberto">Adicionar por código</button></form>
+              @for (row of posMatches(); track row.variant.id) {
+                <div class="row-line"><div>{{row.product.nome}} <small>{{row.variant.sku}} · {{attrs(row.variant)}} · {{row.variant.disponivel}} un.</small></div>
+                  <button class="outline compact" [disabled]="!register()?.aberto || row.variant.disponivel===0" (click)="addPos(row)">{{currency(row.variant.preco)}} +</button>
+                </div>
+              } @empty { <p class="muted">Nenhum resultado.</p> }
+            </section>
+            <section class="card">
+              <h2>Venda atual</h2>
+              @for (row of cart(); track row.variacaoId) {
+                <div class="row-line"><div>{{row.nome}}<small>{{row.sku}} · {{currency(row.preco)}}</small></div><div class="quantity">
+                  <button (click)="countPos(row.variacaoId,-1)" aria-label="Diminuir quantidade">−</button><span>{{row.quantidade}}</span><button (click)="countPos(row.variacaoId,1)" [disabled]="row.quantidade>=row.disponivel" aria-label="Aumentar quantidade">+</button>
+                </div></div>
+              } @empty { <p class="muted">Adicione produtos à venda.</p> }
+              <form class="form columns" (ngSubmit)="sell()" #sale="ngForm">
+                <label class="span">Desconto manual (R$)<input [(ngModel)]="discount" (ngModelChange)="resetKey()" type="number" name="desconto" min="0" step=".01"></label>
+                @for (m of methods; track m) { <label>{{status(m)}} (R$)<input [(ngModel)]="payments[m]" (ngModelChange)="resetKey()" type="number" [name]="m" min="0" step=".01"></label> }
+                <dl class="span"><div><dt>Subtotal</dt><dd>{{currency(saleSubtotal())}}</dd></div><div><dt>Total</dt><dd>{{currency(total())}}</dd></div><div><dt>Troco</dt><dd>{{currency(change())}}</dd></div></dl>
+                <button class="primary span" [disabled]="busy() || !online() || sale.invalid || !cart().length || !register()?.aberto || paid()<total()">Concluir venda</button>
+              </form>
+            </section>
+          </div>
+          @if (receipt(); as sale) {
+            <section class="card editor receipt"><div class="card-head"><h2>Comprovante não fiscal</h2><button class="outline" (click)="print()">Imprimir</button></div>
+              <p>{{sale.numero}} · {{date(sale.criadoEm)}}</p><dl>@for (row of sale.itens; track row.id) { <div><dt>{{row.quantidade}} × {{row.nome}} <small>{{row.sku}}</small></dt><dd>{{currency(row.total)}}</dd></div> }
+                <div><dt>Total</dt><dd>{{currency(sale.total)}}</dd></div><div><dt>Troco</dt><dd>{{currency(sale.troco)}}</dd></div>
+              </dl>
+            </section>
+          }
+        }
+        @case ('caixa') {
+          @if (register(); as session) {
+            @if (session.aberto) {
+              <div class="grid-two">
+                <section class="card"><h2>Caixa aberto</h2><p>Responsável · {{session.nome}}</p><dl><div><dt>Saldo inicial</dt><dd>{{currency(session.saldoInicial)}}</dd></div>
+                  @for (m of methods; track m) { <div><dt>{{status(m)}} previsto</dt><dd>{{currency(session.esperado?.[m])}}</dd></div> }
+                </dl></section>
+                <section class="card"><h2>Movimento de caixa</h2>
+                  <form class="form" (ngSubmit)="changeRegister()" #mv="ngForm">
+                    <label>Tipo<select name="tipo" [(ngModel)]="movement.tipo"><option value="SUPRIMENTO">Suprimento</option><option value="SANGRIA">Sangria</option></select></label>
+                    <label>Valor (R$)<input type="number" name="valor" min=".01" step=".01" [(ngModel)]="movement.valor" required></label>
+                    <label>Motivo<input name="motivo" [(ngModel)]="movement.motivo" maxlength="255" required></label><button class="primary" [disabled]="busy() || mv.invalid">Registrar movimento</button>
+                  </form>
+                </section>
+                <section class="card"><h2>Fechar caixa</h2>
+                  <form class="form columns" (ngSubmit)="closeRegister()" #close="ngForm">
+                    <label>Dinheiro (R$)<input type="number" name="dinheiro" min="0" step=".01" [(ngModel)]="closeForm.dinheiro" required></label>
+                    <label>Pix (R$)<input type="number" name="pix" min="0" step=".01" [(ngModel)]="closeForm.pix" required></label>
+                    <label>Crédito (R$)<input type="number" name="credito" min="0" step=".01" [(ngModel)]="closeForm.credito" required></label>
+                    <label>Débito (R$)<input type="number" name="debito" min="0" step=".01" [(ngModel)]="closeForm.debito" required></label>
+                    <label class="span">Motivo da divergência<input name="motivo" [(ngModel)]="closeForm.motivo" maxlength="255"></label>
+                    <button class="primary span" [disabled]="busy() || close.invalid">Confirmar fechamento</button>
+                  </form>
+                </section>
+                <section class="card"><h2>Movimentos recentes</h2>
+                  <dl>@for (item of session.movimentos ?? []; track $index) { <div><dt>{{item.tipo}} · {{status(item.metodo)}} <small>{{item.motivo}}</small></dt><dd>{{currency(item.valor)}}</dd></div> } @empty { <p class="muted">Nenhum movimento nesta sessão.</p> }</dl>
+                </section>
+              </div>
+            } @else {
+              <div class="grid-two">
+                <section class="card"><h2>Abrir caixa</h2><form class="form" (ngSubmit)="openRegister()" #open="ngForm">
+                  <label>Saldo inicial (R$)<input type="number" name="saldo" [(ngModel)]="openAmount" min="0" step=".01" required></label>
+                  <button class="primary" [disabled]="busy() || open.invalid">Abrir sessão</button>
+                </form></section>
+                <section class="card"><h2>Última conferência</h2>
+                  <dl>@for (item of session.conferencia ?? []; track item.metodo) { <div><dt>{{status(item.metodo)}} <small>Esperado {{currency(item.esperado)}} · Informado {{currency(item.informado)}}</small>@if(item.justificativa){<small>{{item.justificativa}}</small>}</dt><dd>{{currency(item.divergencia)}}</dd></div> } @empty { <p class="muted">Nenhum fechamento registrado.</p> }</dl>
+                </section>
+              </div>
+            }
+          }
+        }
+        @case ('pos-venda') {
+          <section class="card">
+            @for (r of afterSales(); track r.id) {
+              <div class="request-row">
+                <div><strong>{{status(r.tipo)}} · {{r.numero}}</strong><p>{{r.motivo}} @if(r.item){ · {{r.quantidade}} × {{r.item}} }</p>@if (r.decisao) { <p>{{r.decisao}}</p> } @if (r.reembolso!=null) { <p>Reembolso {{currency(r.reembolso)}}</p> }</div>
+                <div><span class="badge">{{status(r.status)}}</span> @if(r.status==='SOLICITADO' || r.status==='AGUARDANDO_RETORNO'){ <button class="link" (click)="review(r)">Analisar</button> }</div>
+              </div>
+              @if (selectedRequest()===r.id) {
+                <div class="form review">
+                  @if(r.status==='AGUARDANDO_RETORNO'){
+                    <label>Unidades recebidas aptas para revenda<input type="number" min="0" [max]="r.quantidade ?? 0" [(ngModel)]="restock"></label>
+                    <button class="primary" [disabled]="busy() || restock<0 || restock>(r.quantidade ?? 0)" (click)="decide(r,'CONFERIR')">Registrar conferência e reembolso</button>
+                  } @else {
+                    <label>Justificativa da decisão<input [(ngModel)]="requestReason" maxlength="255"></label>
+                    <div class="inline"><button class="primary" (click)="decide(r,'APROVAR')" [disabled]="busy()">Aprovar</button><button class="outline" (click)="decide(r,'RECUSAR')" [disabled]="busy() || !requestReason.trim()">Recusar</button></div>
+                  }
+                  <button class="link" (click)="selectedRequest.set(null)">Fechar</button>
+                </div>
+              }
+            } @empty { <p class="muted">Sem solicitações de pós-venda.</p> }
+          </section>
+        }
+        @case ('conteudo') {
+          <section class="card narrow"><h2>Banner da vitrine</h2>
+            <form class="form" (ngSubmit)="saveBanner()" #bannerEditor="ngForm">
+              <label>Título<input name="titulo" [(ngModel)]="banner.titulo" maxlength="100" required></label>
+              <label>Imagem (URL HTTPS ou caminho /media/)<input name="imagem" [(ngModel)]="banner.imagem" maxlength="255" required></label>
+              <label class="check"><input type="checkbox" name="ativo" [(ngModel)]="banner.ativo"> Exibir na vitrine</label>
+              <button class="primary" [disabled]="busy() || bannerEditor.invalid">Salvar banner</button>
+            </form>
+          </section>
+        }
+        @case ('auditoria') {
+          <section class="card table-wrap"><table><thead><tr><th>Evento</th><th>Registro</th><th>Responsável</th><th>Data</th><th>Motivo</th></tr></thead><tbody>
+            @for (item of audit(); track item.id) { <tr><td>{{item.acao}}</td><td>{{item.entidade}} · {{item.entidadeId}}</td><td>{{item.nome || 'Sistema'}}</td><td>{{date(item.ocorridoEm)}}</td><td>{{item.motivo || '—'}}</td></tr> }
+            @empty { <tr><td colspan="5" class="muted">Nenhum evento registrado.</td></tr> }
+          </tbody></table></section>
+        }
+      }
+    </main>
+  </div>
+}

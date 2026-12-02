@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [{
+    "name": "interface",
+    "installMode": "prefetch",
+    "resources": { "files": ["/index.html", "/manifest.webmanifest", "/icon-*.png", "/*.css", "/*.js"] }
+  }],
+  "navigationUrls": ["/**", "!/**/*.*", "!/api/**"]
+}

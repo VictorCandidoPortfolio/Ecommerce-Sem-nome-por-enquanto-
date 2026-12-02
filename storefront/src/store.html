@@ -1,0 +1,320 @@
+<div class="ribbon"><span aria-hidden="true">✷</span> Frete grátis em São Paulo a partir de R$ 299 <span aria-hidden="true">✷</span></div>
+<header class="topbar">
+  <div class="top-inner">
+    <a routerLink="/" class="wordmark" aria-label="Vira Rua, início">VIRA<span>✳</span>RUA</a>
+    <nav aria-label="Navegação principal">
+      @if (!slug) {
+        <button (click)="showCatalog()">Loja</button>
+        <button (click)="showCatalog('', 'concreto-vivo')">Coleção</button>
+      } @else {
+        <a routerLink="/">Loja</a><a routerLink="/" fragment="categorias">Coleção</a>
+      }
+      <button (click)="info('marca')">Sobre</button>
+    </nav>
+    <div class="top-actions">
+      @if (!slug) {
+        <button class="icon" (click)="focusSearch()" aria-label="Buscar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.3 15.3 4 4"/></svg>
+        </button>
+      }
+      <button class="icon" (click)="openAccount()" aria-label="Minha conta">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"/></svg>
+      </button>
+      <button class="bag" (click)="openCart()" aria-label="Abrir sacola">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7Z"/><path d="M9 9V6a3 3 0 1 1 6 0v3"/></svg>
+        <span>{{totalQty()}}</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  @if (slug) {
+    <div class="shell">
+    <a routerLink="/" class="crumb">Loja <span>/</span> {{detail()?.nome || 'Produto'}}</a>
+    @if (detail(); as product) {
+      <section class="detail">
+        <div class="gallery">
+          @if (product.imagens[photo()]) { <img [src]="product.imagens[photo()]" [alt]="product.nome" fetchpriority="high"> }
+          @else { <div class="image-empty">✳</div> }
+          @if (product.imagens.length > 1) {
+            <div class="thumbnails">
+              @for (image of product.imagens; track $index) {
+                <button type="button" [class.chosen]="photo()===$index" (click)="photo.set($index)" [attr.aria-label]="'Ver foto '+($index+1)"><img [src]="image" alt=""></button>
+              }
+            </div>
+          }
+        </div>
+        <div class="detail-copy">
+          <p class="overline">{{product.categorias[0]?.nome || 'Vira Rua'}}</p>
+          <h1>{{product.nome}}</h1>
+          <span class="detail-price">{{!variant() && product.menorPreco!==product.maiorPreco ? 'A partir de ' : ''}}{{currency(variant()?.preco ?? product.menorPreco)}}</span>
+          <p>{{product.descricao}}</p>
+          <fieldset>
+            <legend>Escolha uma variação</legend>
+            <div class="variant-grid">
+              @for (item of product.variacoes; track item.id) {
+                <button class="pill" [class.chosen]="variant()?.id===item.id" [attr.aria-pressed]="variant()?.id===item.id" (click)="selectedVariant.set(item.id)" [disabled]="item.disponivel===0">
+                  {{variation(item)}} @if (item.disponivel===0) { <small>Esgotado</small> }
+                </button>
+              }
+            </div>
+          </fieldset>
+          <button class="primary full" (click)="variant() && add(product,variant()!)" [disabled]="!variant() || busy()">Adicionar à sacola</button>
+          <div class="detail-note"><span aria-hidden="true">✳</span><div>Entrega local em São Paulo <button class="text-button" (click)="info('entrega')">Consulte as condições</button></div></div>
+        </div>
+      </section>
+    } @else if (loading()) {
+      <p class="empty">Carregando produto…</p>
+    } @else {
+      <div class="empty"><h1>{{catalogError() ? 'Catálogo indisponível' : 'Produto indisponível'}}</h1><a routerLink="/" class="primary">Voltar para a loja</a></div>
+    }
+    </div>
+  } @else {
+    @if (banner().ativo) {
+      <section class="hero" [class.hero--campaign]="hasCampaignImage()" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="overline hero-drop"><span aria-hidden="true">✷</span> DROP 01 / CONCRETO VIVO</p>
+          @if (promoTitle()) {
+            <h1 id="hero-title" class="hero-title">A RUA É <em>NOSSA.</em></h1>
+          } @else {
+            <h1 id="hero-title" class="custom-title">{{banner().titulo}}</h1>
+          }
+          <p class="hero-text">Streetwear brasileiro pra quem faz o próprio caminho.</p>
+          <button class="primary hero-action" (click)="showCatalog('', 'concreto-vivo')">Explorar a coleção</button>
+          <span class="hero-sparks" aria-hidden="true"><i>✦</i><i>✧</i></span>
+        </div>
+        <div class="hero-media">
+          <img [src]="heroImage()" [alt]="hasCampaignImage() ? 'Modelo asiática com moletom azul, calça cargo e presilhas coloridas' : ''" fetchpriority="high">
+        </div>
+      </section>
+    }
+
+    <section class="shell categories" id="categorias">
+      <div class="section-heading">
+        <h2>Por categoria<span>.</span></h2>
+        <button class="outline compact" (click)="showCatalog()">Ver tudo</button>
+      </div>
+      <div class="category-grid">
+        @for (item of categories; track item.slug) {
+          <button class="category-card" [style.--tile]="item.color" (click)="showCatalog(item.slug)">
+            <img [src]="item.image" alt="" width="627" height="627" loading="lazy">
+            <span>{{item.nome}}</span><b aria-hidden="true">+</b>
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="shell catalog" id="catalogo">
+      <div class="section-heading">
+        <h2>O drop na rua<span>.</span></h2>
+      </div>
+      <div class="filters">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6"/><path d="m15.3 15.3 4 4"/></svg>
+          <input id="busca" aria-label="Buscar no catálogo" placeholder="Buscar peças" [ngModel]="term()" (ngModelChange)="term.set($event)">
+        </label>
+        <select aria-label="Categoria" [ngModel]="category()" (ngModelChange)="category.set($event)">
+          <option value="">Categorias</option>
+          @for (item of refs().categorias; track item.id) { <option [value]="item.slug">{{item.nome}}</option> }
+        </select>
+        <select aria-label="Marca" [ngModel]="brand()" (ngModelChange)="brand.set($event)">
+          <option value="">Marcas</option>
+          @for (item of refs().marcas; track item.id) { <option [value]="item.id">{{item.nome}}</option> }
+        </select>
+        <select aria-label="Coleção" [ngModel]="collection()" (ngModelChange)="collection.set($event)">
+          <option value="">Coleções</option>
+          @for (item of refs().colecoes; track item.id) { <option [value]="item.slug">{{item.nome}}</option> }
+        </select>
+        <select aria-label="Cor" [ngModel]="color()" (ngModelChange)="color.set($event)">
+          <option value="">Cores</option>
+          @for (item of options('Cor'); track item) { <option [value]="item">{{item}}</option> }
+        </select>
+        <select aria-label="Tamanho" [ngModel]="size()" (ngModelChange)="size.set($event)">
+          <option value="">Tamanhos</option>
+          @for (item of options('Tamanho'); track item) { <option [value]="item">{{item}}</option> }
+        </select>
+        <label class="check"><input type="checkbox" [ngModel]="available()" (ngModelChange)="available.set($event)"> Em estoque</label>
+      </div>
+      @if (loading()) { <p class="empty" role="status">Carregando catálogo…</p> }
+      @else if (catalogError()) { <div class="empty"><p>{{catalogError()}}</p><button class="outline" (click)="loadCatalog()">Tentar novamente</button></div> }
+      @else {
+        <div class="product-grid">
+          @for (product of filtered(); track product.id) {
+            <article class="product" [class.sold-out]="!product.disponivel">
+              <a class="product-image" [routerLink]="['/produto',product.slug]" [attr.aria-label]="'Ver '+product.nome">
+                @if (productImage(product)) { <img [src]="productImage(product)" [alt]="product.nome" width="627" height="627" loading="lazy"> }
+                @else { <span class="image-empty">✳</span> }
+                @if (!product.disponivel) { <span class="sold-label">Esgotado</span> }
+              </a>
+              <div class="product-meta">
+                <div><span>{{product.categorias[0]?.nome || 'Vira Rua'}}</span><a [routerLink]="['/produto',product.slug]">{{product.nome}}</a>
+                  <strong>{{product.menorPreco!==product.maiorPreco ? 'A partir de ' : ''}}{{currency(product.menorPreco)}}</strong></div>
+                <a class="round" [routerLink]="['/produto',product.slug]" [attr.aria-label]="'Escolher variação de '+product.nome">+</a>
+              </div>
+            </article>
+          } @empty { <p class="empty">Nenhuma peça encontrada com esses filtros.</p> }
+        </div>
+      }
+    </section>
+  }
+</main>
+
+<footer>
+  <div class="shell footer-inner">
+    <a routerLink="/" class="wordmark" aria-label="Vira Rua, início">VIRA<span>✳</span>RUA</a>
+    <div><button (click)="info('entrega')">Entrega</button><button (click)="info('trocas')">Trocas e devoluções</button><button (click)="info('contato')">Contato</button></div>
+    <small>© Vira Rua · Loja demonstrativa</small>
+  </div>
+</footer>
+
+@if (feedback()) { <div class="toast" role="status"><span aria-hidden="true">✳</span> {{feedback()}} <button (click)="feedback.set('')" aria-label="Dispensar aviso">×</button></div> }
+
+@if (panel(); as visible) {
+  <div class="backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <header class="drawer-head">
+      <h2 id="drawer-title">{{ {cart:'Sua sacola',auth:'Sua conta',account:'Minha conta',checkout:'Entrega e pagamento',payment:'Pagamento',help:'Vira Rua'}[visible] }}</h2>
+      <button class="round" (click)="close()" aria-label="Fechar">×</button>
+    </header>
+    @if (alert()) { <p class="alert" role="alert">{{alert()}}</p> }
+    @if (visible==='cart') {
+      @for (item of cart(); track item.variacaoId) {
+        <div class="cart-row">
+          @if (item.imagem) { <img [src]="item.imagem" alt=""> }
+          <div>
+            <strong>{{item.nome}}</strong><small>{{variation(item)}} · {{currency(item.preco)}}</small>
+            @if (item.quantidade>item.disponivel || item.preco==null) { <small class="warning">Disponíveis: {{item.disponivel}}</small> }
+            @if (item.preco!==item.ultimoPreco) { <small class="warning">Preço alterado de {{currency(item.ultimoPreco)}}.</small> }
+            <div class="qty">
+              <button [disabled]="busy()" (click)="quantity(item,-1)" [attr.aria-label]="'Diminuir quantidade de '+item.nome">−</button>
+              <span>{{item.quantidade}}</span>
+              <button [disabled]="busy() || item.quantidade>=item.disponivel" (click)="quantity(item,1)" [attr.aria-label]="'Aumentar quantidade de '+item.nome">+</button>
+              <button class="text-button" [disabled]="busy()" (click)="quantity(item,-item.quantidade)">Remover</button>
+            </div>
+          </div>
+        </div>
+      } @empty { <p class="empty">Sua sacola está vazia.</p> }
+      @if (cart().length) {
+        <div class="total"><span>Subtotal</span><b>{{currency(subtotal())}}</b></div>
+        @if (changed()) { <button class="outline full" (click)="acknowledge()" [disabled]="busy()">Confirmar preços atualizados</button> }
+        <button class="primary full" (click)="beginCheckout()" [disabled]="busy() || invalid() || changed()">Continuar compra</button>
+      }
+    }
+    @if (visible==='auth') {
+      <div class="tabs">
+        <button [class.chosen]="authMode()==='login'" (click)="authMode.set('login')">Entrar</button>
+        <button [class.chosen]="authMode()==='cadastro'" (click)="authMode.set('cadastro')">Criar conta</button>
+      </div>
+      <form class="form" (ngSubmit)="authenticate()" #authForm="ngForm">
+        @if (authMode()==='cadastro') {
+          <label>Nome<input [(ngModel)]="auth.nome" name="nome" autocomplete="name" required maxlength="100"></label>
+        }
+        <label>E-mail<input type="email" [(ngModel)]="auth.email" name="email" autocomplete="email" required maxlength="254"></label>
+        @if (authMode()==='cadastro') {
+          <label>Telefone<input type="tel" [(ngModel)]="auth.telefone" name="telefone" autocomplete="tel" required maxlength="25"></label>
+        }
+        <label>Senha<input type="password" [(ngModel)]="auth.senha" name="senha" [attr.autocomplete]="authMode()==='cadastro'?'new-password':'current-password'" required [minlength]="authMode()==='cadastro'?8:1" maxlength="72"></label>
+        <button class="primary full" [disabled]="busy() || authForm.invalid">{{authMode()==='login'?'Entrar':'Criar conta'}}</button>
+      </form>
+    }
+    @if (visible==='checkout') {
+      <p class="small">Entregas no município de São Paulo, conforme o CEP.</p>
+      <form class="form" (ngSubmit)="quote() ? place() : calculate()" #checkoutForm="ngForm">
+        <label>Destinatário<input [(ngModel)]="address.destinatario" (ngModelChange)="clearQuote()" name="destinatario" autocomplete="name" required maxlength="100"></label>
+        <div class="form-row">
+          <label>CEP<input [(ngModel)]="address.cep" (ngModelChange)="clearQuote()" name="cep" autocomplete="postal-code" inputmode="numeric" placeholder="01001-000" pattern="[0-9]{5}-?[0-9]{3}" required></label>
+          <label>CPF<input [(ngModel)]="cpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" minlength="11" maxlength="16" required></label>
+        </div>
+        <div class="form-row address-row">
+          <label>Rua<input [(ngModel)]="address.logradouro" (ngModelChange)="clearQuote()" name="logradouro" required maxlength="130"></label>
+          <label>Número<input [(ngModel)]="address.numero" (ngModelChange)="clearQuote()" name="numero" required maxlength="25"></label>
+        </div>
+        <div class="form-row">
+          <label>Bairro<input [(ngModel)]="address.bairro" (ngModelChange)="clearQuote()" name="bairro" required maxlength="80"></label>
+          <label>Complemento<input [(ngModel)]="address.complemento" (ngModelChange)="clearQuote()" name="complemento" maxlength="80"></label>
+        </div>
+        <div class="form-row address-row">
+          <label>Cidade<input [(ngModel)]="address.cidade" (ngModelChange)="clearQuote()" name="cidade" required maxlength="80"></label>
+          <label>UF<input [ngModel]="address.uf" (ngModelChange)="address.uf=$event.toUpperCase(); clearQuote()" name="uf" pattern="[A-Z]{2}" required maxlength="2"></label>
+        </div>
+        <div class="form-row">
+          <label>Cupom<input [(ngModel)]="coupon" (ngModelChange)="clearQuote()" name="cupom" placeholder="VIRARUA10" maxlength="30"></label>
+          <label>Forma de pagamento<select [(ngModel)]="method" name="metodo"><option value="PIX">Pix de teste</option><option value="CREDITO">Crédito de teste</option></select></label>
+        </div>
+        @if (quote(); as price) {
+          <div class="totals"><span>Produtos <b>{{currency(price.subtotal)}}</b></span><span>Desconto <b>− {{currency(price.desconto)}}</b></span><span>Frete · {{price.prazoDias}} dias <b>{{currency(price.frete)}}</b></span><span class="total">Total <b>{{currency(price.total)}}</b></span></div>
+        }
+        <button class="primary full" [disabled]="busy() || checkoutForm.invalid">{{quote()?'Confirmar pedido':'Calcular frete e total'}}</button>
+      </form>
+    }
+    @if (visible==='payment' && currentOrder(); as order) {
+      <div class="summary">
+        <span class="tag">{{status(order.status)}}</span>
+        <h3>{{order.numero}}</h3>
+        <p>{{currency(order.total)}} · {{status(order.pagamentos[0]?.metodo || '')}}</p>
+        @if (order.status==='AGUARDANDO_PAGAMENTO') {
+          <p>Escolha o resultado do pagamento de teste enquanto a reserva estiver ativa.</p>
+          <button class="primary full" [disabled]="busy()" (click)="pay('APROVAR')">Simular aprovação</button>
+          <button class="outline full" [disabled]="busy()" (click)="pay('RECUSAR')">Simular recusa</button>
+          <button class="text-button" [disabled]="busy()" (click)="pay('CANCELAR')">Cancelar tentativa</button>
+        } @else {
+          <p>{{order.status==='CANCELADO'?'O pedido foi cancelado. Confira os itens na sua sacola.':'Pedido confirmado. Acompanhe as próximas etapas em Minha conta.'}}</p>
+          <button class="primary full" (click)="openAccount()" [disabled]="busy()">Ver meus pedidos</button>
+        }
+      </div>
+    }
+    @if (visible==='account') {
+      <div class="account-title"><p>Olá, {{user()?.nome}}</p><button class="text-button" [disabled]="busy()" (click)="logout()">Sair</button></div>
+      <div class="tabs">
+        <button [class.chosen]="tab()==='orders'" (click)="tab.set('orders')">Pedidos</button>
+        <button [class.chosen]="tab()==='requests'" (click)="tab.set('requests')">Solicitações</button>
+        <button [class.chosen]="tab()==='notices'" (click)="tab.set('notices')">Notificações</button>
+      </div>
+      @if (tab()==='orders') {
+        @for (order of orders(); track order.id) {
+          <details class="order">
+            <summary><span>{{order.numero}} <small>{{status(order.status)}}</small></span><b>{{currency(order.total)}}</b></summary>
+            @for (item of order.itens; track item.id) { <p>{{item.quantidade}} × {{item.nome}} · {{item.sku}}</p> }
+            @if (order.entrega?.rastreio) { <p>Rastreio · {{order.entrega?.rastreio}}</p> }
+            @if (order.historico.length) { <ol class="timeline">@for (entry of order.historico; track $index) { <li>{{status(entry.status)}}</li> }</ol> }
+            @if (order.status==='AGUARDANDO_PAGAMENTO') { <button class="primary full" (click)="showPayment(order)">Continuar pagamento</button> }
+            @if (allowCancel(order) || order.status==='ENTREGUE') {
+              <button class="outline full" (click)="prepareRequest(order)">{{allowCancel(order)?'Solicitar cancelamento':'Solicitar devolução'}}</button>
+            }
+            @if (returnForm()===order.id) {
+              <form class="form request-form" (ngSubmit)="request(order)" #requestForm="ngForm">
+                @if (!allowCancel(order)) {
+                  <label>Item<select [(ngModel)]="requestItem" name="item" required>@for (item of order.itens; track item.id) { <option [ngValue]="item.id">{{item.nome}} · {{item.sku}}</option> }</select></label>
+                  <label>Quantidade<input type="number" min="1" max="99" [(ngModel)]="requestQty" name="quantidade" required></label>
+                }
+                <label>Motivo<textarea [(ngModel)]="reason" name="motivo" maxlength="255" required></textarea></label>
+                <button class="primary" [disabled]="busy() || requestForm.invalid">Enviar solicitação</button>
+              </form>
+            }
+          </details>
+        } @empty { <p class="empty">Você ainda não fez pedidos.</p> }
+      }
+      @if (tab()==='requests') {
+        @for (item of requests(); track item.id) {
+          <div class="notice"><strong>{{status(item.tipo)}} · {{item.numero}}</strong><p>{{status(item.status)}} @if(item.item){ · {{item.item}} }</p>@if(item.decisao){<p>{{item.decisao}}</p>}</div>
+        } @empty { <p class="empty">Você ainda não fez solicitações.</p> }
+      }
+      @if (tab()==='notices') {
+        @for (notice of notices(); track notice.id) {
+          <div class="notice"><strong>{{notice.titulo}}</strong><p>{{status(notice.mensagem)}}</p>@if(!notice.lidaEm){ <button class="text-button" [disabled]="busy()" (click)="read(notice)">Marcar como lida</button> }</div>
+        } @empty { <p class="empty">Sem notificações.</p> }
+      }
+    }
+    @if (visible==='help') {
+      <div class="summary">
+        @switch (help) {
+          @case ('entrega') { <h3>Entrega local</h3><p>O protótipo entrega em São Paulo capital, nos CEPs de 01000-000 a 05999-999. O frete padrão é R$ 14,90, com previsão de três dias e frete grátis a partir de R$ 299 em produtos.</p> }
+          @case ('trocas') { <h3>Trocas e devoluções</h3><p>Abra seu pedido para enviar uma solicitação de cancelamento ou devolução. A gestão acompanha a análise e a conferência dos itens recebidos.</p><button class="outline" (click)="openAccount()">Abrir meus pedidos</button> }
+          @case ('contato') { <h3>Contato</h3><p>Para acompanhar uma compra ou enviar uma solicitação, acesse sua conta.</p><button class="outline" (click)="openAccount()">Minha conta</button> }
+          @default { <h3>A rua é nossa.</h3><p>A Vira Rua é uma marca fictícia de streetwear brasileiro. A coleção Concreto Vivo se inspira nas pistas, nas paredes pintadas e nas pessoas que dão movimento à cidade.</p> }
+        }
+      </div>
+    }
+  </aside>
+}
