@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 export const API_ORIGIN = new InjectionToken<string>('API origin', { factory: () => '' });
 export const SESSION_KEY = new InjectionToken<string>('Session storage key');
 
-export interface Reference { id: number; nome: string; slug: string; paiId?: number }
+export interface Reference { id: number; nome: string; slug: string; paiId?: number; imagem?: string }
 export interface Attribute { id: number; atributoId: number; nome: string; valor: string }
 export interface Variant {
   id: number; sku: string; disponivel: number; preco: number; ativo: boolean; atributos: Attribute[];

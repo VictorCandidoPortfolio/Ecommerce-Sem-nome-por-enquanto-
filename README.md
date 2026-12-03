@@ -28,6 +28,18 @@ Entre na gestão com `gestao@virarua.test` e senha `ViraRua!2026`. Na vitrine, c
 
 O Compose inclui defaults de demonstração e escuta apenas na interface local. Para definir portas e segredos do ambiente, copie `.env.example` para `.env` antes da primeira inicialização do banco. As credenciais iniciais do operador são usadas no cadastro da conta. `docker compose down` para a pilha e preserva o volume do MySQL.
 
+O Spring lê os ajustes versionados de `application.properties` e recebe as credenciais do ambiente. Use `.env` com o Compose. Se preferir um YAML local ao executar o backend diretamente, coloque-o em `backend/config/application.yml` e inicie a partir de `backend`. O Git e o build do Docker ignoram arquivos `application.yml`.
+
+Cadastro e login retornam `{ token, usuario }`. Envie o JWT no cabeçalho `Authorization: Bearer <token>` para acessar rotas protegidas. A validade padrão é de 60 minutos, configurável por `JWT_TTL_MINUTES`. A saída em `POST /api/auth/sair` revoga o token usado na requisição. Após a atualização, sessões da versão anterior precisam entrar novamente.
+
+Para manter sessões entre reinícios ou compartilhar a assinatura entre instâncias, defina `JWT_SECRET` com pelo menos 32 bytes aleatórios codificados em Base64. Com o campo vazio, cada inicialização usa uma chave aleatória própria. As senhas de usuários e da conta de demonstração são armazenadas com BCrypt (custo 12).
+
+## Configurar imagens no Cloudinary
+
+Preencha `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` no `.env` com os dados da seção **API Keys** do seu ambiente no Cloudinary. O Compose passa essas variáveis ao backend. Depois de mudar a configuração, recrie o serviço com `docker compose up -d --build backend admin`. Ao rodar o Spring diretamente, defina as mesmas variáveis no ambiente do processo.
+
+Na gestão, selecione arquivos em **Catálogo** para as fotos do produto, em **Categorias** para a foto do card na vitrine ou em **Conteúdo** para o banner. São aceitos JPEG, PNG e WebP de até 5 MB por arquivo, com até 12 imagens por produto. Ao salvar, o painel converte os arquivos para Base64 e envia um por vez. O backend autentica o upload no Cloudinary e o cadastro grava as URLs HTTPS retornadas. Remover uma foto na gestão desassocia a imagem do cadastro. O arquivo pode ser gerenciado na biblioteca do Cloudinary.
+
 ## Demonstrar uma compra
 
 1. Abra um produto, selecione uma variação e adicione à sacola. A sacola de visitante é mesclada ao entrar na conta.
@@ -44,6 +56,8 @@ O Compose inclui defaults de demonstração e escuta apenas na interface local. 
 | `admin/` | Gestão Angular com PWA, catálogo, conteúdo, pedidos, estoque, pós-venda, PDV e exportação CSV |
 | `backend/` | API Java 21 e Spring Boot, Spring Security, transações e migrations Flyway |
 | `infrastructure/` | Imagens dos frontends, proxy e teste de integração HTTP |
+
+No backend, `controller` cuida das rotas e da validação HTTP, `dto` define as mensagens da API, `service` concentra regras e transações, `repository` contém as consultas MySQL, e `security` valida JWTs e aplica os controles de acesso.
 
 O projeto segue a [especificação](requisitos_ecommerce.md), a [modelagem lógica](modelagem_dados.md) e o [DER](diagrama_entidades.svg) para os fluxos demonstráveis. O backend usa as relações do modelo para persistir SKU, saldo físico e reservado, pedidos, pagamentos, histórico e caixa. O custo permanece desconhecido quando faltar informação, com indicação no painel.
 

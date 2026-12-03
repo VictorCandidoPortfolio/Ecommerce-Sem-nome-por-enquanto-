@@ -12,7 +12,7 @@ const GUEST = 'vira-rua-guest-v1';
 const CAMPAIGN_IMAGE = '/media/campanha-recorte.png';
 const LEGACY_CAMPAIGN_IMAGE = '/media/campanha.jpg';
 const blankAddress: Address = { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: 'São Paulo', uf: 'SP', destinatario: '' };
-const categories = [
+const demoCategories = [
   { slug: 'camisetas', nome: 'Camisetas', image: '/media/camiseta.jpg', color: '#ff8a58' },
   { slug: 'calcas', nome: 'Calças', image: '/media/cargo.jpg', color: '#ffce50' },
   { slug: 'acessorios', nome: 'Acessórios', image: '/media/bone.jpg', color: '#c5d6fc' },
@@ -38,7 +38,22 @@ export class Store {
   readonly banner = signal<Banner>({ titulo: 'A rua é nossa.', imagem: CAMPAIGN_IMAGE, ativo: true });
   readonly catalogError = signal('');
   readonly loading = signal(true);
-  readonly categories = categories;
+  readonly categories = computed(() => {
+    const references = this.refs().categorias;
+    if (!references.length && (this.loading() || this.catalogError())) {
+      return demoCategories.map(item => ({...item, demoImage: true}));
+    }
+    return references.filter(item => item.paiId == null || item.imagem).map(item => {
+      const fallback = demoCategories.find(demo => demo.slug === item.slug);
+      return {
+        slug: item.slug,
+        nome: item.nome,
+        image: item.imagem || fallback?.image,
+        color: fallback?.color ?? '#c5d6fc',
+        demoImage: !item.imagem && Boolean(fallback)
+      };
+    });
+  });
   readonly term = signal('');
   readonly category = signal('');
   readonly brand = signal('');

@@ -96,9 +96,11 @@
         <button class="outline compact" (click)="showCatalog()">Ver tudo</button>
       </div>
       <div class="category-grid">
-        @for (item of categories; track item.slug) {
+        @for (item of categories(); track item.slug) {
           <button class="category-card" [style.--tile]="item.color" (click)="showCatalog(item.slug)">
-            <img [src]="item.image" alt="" width="627" height="627" loading="lazy">
+            @if (item.image; as image) {
+              <img [src]="image" [class.demo-category-image]="item.demoImage" alt="" width="627" height="627" loading="lazy">
+            }
             <span>{{item.nome}}</span><b aria-hidden="true">+</b>
           </button>
         }

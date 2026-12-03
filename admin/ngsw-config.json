@@ -4,7 +4,7 @@
   "assetGroups": [{
     "name": "interface",
     "installMode": "prefetch",
-    "resources": { "files": ["/index.html", "/manifest.webmanifest", "/icon-*.png", "/*.css", "/*.js"] }
+    "resources": { "files": ["/index.html", "/manifest.webmanifest", "/icon-*.png", "/icons.svg", "/media/*.woff2", "/*.css", "/*.js"] }
   }],
   "navigationUrls": ["/**", "!/**/*.*", "!/api/**"]
 }

@@ -3,5 +3,6 @@ dist/
 .angular/
 target/
 .env
+application.yml
 .local/
 *.log

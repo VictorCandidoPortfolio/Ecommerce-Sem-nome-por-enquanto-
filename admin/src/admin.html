@@ -1,6 +1,9 @@
 @if (!user()) {
   <main class="auth">
-    <div class="auth-visual"><span>VIRA<b>✳</b>RUA</span><div>GESTÃO<br>DA LOJA<span>.</span></div></div>
+    <div class="auth-visual">
+      <div class="logo" role="img" aria-label="Vira Rua">VIRA<svg class="icon" aria-hidden="true"><use href="/icons.svg#spark"/></svg>RUA</div>
+      <div class="auth-title">GESTÃO<br>DA LOJA<span>.</span></div>
+    </div>
     <section>
       <p class="eyebrow">OPERAÇÃO VIRA RUA</p><h1>Acessar gestão</h1>
       <form class="form" (ngSubmit)="login()" #signin="ngForm">
@@ -14,47 +17,128 @@
 } @else {
   <div class="workspace">
     <aside class="sidebar">
-      <div class="logo">VIRA<span>✳</span>RUA</div>
+      <div class="logo" role="img" aria-label="Vira Rua">VIRA<svg class="icon" aria-hidden="true"><use href="/icons.svg#spark"/></svg>RUA</div>
       <nav aria-label="Gestão">
         @for (item of accessible(); track item.id) {
-          <button [class.selected]="tab()===item.id" [attr.aria-current]="tab()===item.id ? 'page' : null" [disabled]="busy()" (click)="select(item.id)">
-            <span aria-hidden="true">{{item.icon}}</span>{{item.label}}
+          <button type="button" [attr.aria-current]="tab()===item.id ? 'page' : null" [disabled]="busy()" (click)="select(item.id)">
+            <svg class="icon" aria-hidden="true"><use [attr.href]="'/icons.svg#' + item.icon"/></svg>
+            {{item.label}}
           </button>
         }
       </nav>
-      <div class="operator"><strong>{{user()?.nome}}</strong><button (click)="logout()">Sair</button></div>
+      <div class="operator">
+        <div class="operator-user">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"/></svg>
+          <span>{{user()?.nome}}</span>
+        </div>
+        <button type="button" [disabled]="busy()" (click)="logout()">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#exit"/></svg>
+          Sair
+        </button>
+      </div>
     </aside>
     <main>
-      <header class="page-head"><div><p class="eyebrow">GESTÃO DA LOJA</p><h1>{{caption()}}</h1></div><button class="outline" [disabled]="busy()" (click)="refresh()">Atualizar</button></header>
+      <header class="page-head">
+        <div><p class="eyebrow">GESTÃO DA LOJA</p><h1>{{caption()}}</h1></div>
+        <button type="button" class="outline refresh-button" [disabled]="busy()" (click)="refresh()">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"/></svg>
+          Atualizar
+        </button>
+      </header>
       @if (!online()) { <p class="alert" role="alert">Conexão indisponível. Vendas e alterações exigem conexão com o servidor.</p> }
       @if (error()) { <p class="alert" role="alert">{{error()}}</p> }
       @if (success()) { <p class="success" role="status">{{success()}}</p> }
-      @if (busy()) { <p class="busy" role="status">Processando…</p> }
+      @if (busy()) { <p class="busy" role="status">{{uploadStatus() || 'Processando…'}}</p> }
 
       @switch (tab()) {
         @case ('dashboard') {
-          <div class="toolbar">
-            <label>Período <select [(ngModel)]="range" (ngModelChange)="refresh()"><option [ngValue]="7">7 dias</option><option [ngValue]="30">30 dias</option><option [ngValue]="90">90 dias</option></select></label>
-            <label>Canal do CSV <select [(ngModel)]="channel"><option>TODOS</option><option>ONLINE</option><option>PDV</option></select></label>
-            <button class="outline" [disabled]="busy()" (click)="download()">Exportar CSV</button>
+          <div class="toolbar dashboard-toolbar">
+            <label>Período
+              <span class="select-control">
+                <select [(ngModel)]="range" (ngModelChange)="refresh()" [disabled]="busy()">
+                  <option [ngValue]="7">7 dias</option><option [ngValue]="30">30 dias</option><option [ngValue]="90">90 dias</option>
+                </select>
+              </span>
+            </label>
+            <label>Canal do CSV
+              <span class="select-control">
+                <select [(ngModel)]="channel" [disabled]="busy()"><option>TODOS</option><option>ONLINE</option><option>PDV</option></select>
+              </span>
+            </label>
+            <button type="button" class="outline export-button" [disabled]="busy()" (click)="download()">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>
+              Exportar CSV
+            </button>
           </div>
           @if (dashboard(); as data) {
             <section class="metrics" aria-label="Indicadores">
-              <article><span>Total recebido hoje</span><strong>{{currency(data.hoje.pago)}}</strong><small>{{data.hoje.pedidos}} pedidos pagos</small></article>
-              <article><span>Total recebido no período</span><strong>{{currency(data.periodo.pago)}}</strong><small>{{data.periodo.pedidos}} pedidos pagos</small></article>
-              <article><span>Aguardando aceite</span><strong>{{data.aguardandoAceite}}</strong><small>Pedidos online pagos</small></article>
-              <article><span>Reembolsos do período</span><strong>{{currency(data.periodo.reembolsos)}}</strong><small>Operações processadas</small></article>
+              <article>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#coins"/></svg>
+                <div><p>Total recebido hoje</p><strong>{{currency(data.hoje.pago)}}</strong><small>{{data.hoje.pedidos}} pedidos pagos</small></div>
+              </article>
+              <article>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#calendar"/></svg>
+                <div><p>Total recebido no período</p><strong>{{currency(data.periodo.pago)}}</strong><small>{{data.periodo.pedidos}} pedidos pagos</small></div>
+              </article>
+              <article>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#cart"/></svg>
+                <div><p>Aguardando aceite</p><strong>{{data.aguardandoAceite}}</strong><small>Pedidos online pagos</small></div>
+              </article>
+              <article>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"/></svg>
+                <div><p>Reembolsos do período</p><strong>{{currency(data.periodo.reembolsos)}}</strong><small>Operações processadas</small></div>
+              </article>
             </section>
-            <div class="grid-two">
-              <section class="card">
-                <h2>Resumo comercial</h2>
-                <dl><div><dt>Vendas brutas</dt><dd>{{currency(data.periodo.bruto)}}</dd></div><div><dt>Descontos</dt><dd>{{currency(data.periodo.descontos)}}</dd></div>
-                  <div><dt>Receita de frete</dt><dd>{{currency(data.periodo.frete)}}</dd></div><div><dt>Custo conhecido nas vendas concluídas</dt><dd>{{currency(data.periodo.custoConhecido)}}</dd></div></dl>
+            <div class="dashboard-grid">
+              <section class="card dashboard-card" aria-labelledby="sales-overview">
+                <h2 id="sales-overview">Resumo comercial</h2>
+                <dl>
+                  <div><dt>Vendas brutas</dt><dd>{{currency(data.periodo.bruto)}}</dd></div>
+                  <div><dt>Descontos</dt><dd>{{currency(data.periodo.descontos)}}</dd></div>
+                  <div><dt>Receita de frete</dt><dd>{{currency(data.periodo.frete)}}</dd></div>
+                  <div><dt>Custo conhecido nas vendas concluídas</dt><dd>{{currency(data.periodo.custoConhecido)}}</dd></div>
+                </dl>
                 @if (data.periodo.unidadesSemCusto) { <p class="alert">Margem incompleta. {{data.periodo.unidadesSemCusto}} unidade(s) sem custo registrado.</p> }
               </section>
-              <section class="card"><h2>Vendas por canal</h2><dl>@for (row of data.canais; track row.canal) { <div><dt>{{status(row.canal)}} · {{row.pedidos}} pedidos</dt><dd>{{currency(row.valor)}}</dd></div> } @empty { <p class="muted">Sem vendas pagas no período.</p> }</dl></section>
-              <section class="card"><h2>Baixo estoque</h2><dl>@for (row of data.baixoEstoque; track row.sku) { <div><dt>{{row.nome}} <small>{{row.sku}}</small></dt><dd>{{row.disponivel}} un.</dd></div> } @empty { <p class="muted">Nenhum alerta de estoque.</p> }</dl></section>
-              <section class="card"><h2>Mais vendidos</h2><dl>@for (row of data.destaques; track row.nome) { <div><dt>{{row.nome}}</dt><dd>{{row.unidades}} un.</dd></div> } @empty { <p class="muted">Sem vendas para exibir.</p> }</dl></section>
+              <section class="card dashboard-card" aria-labelledby="sales-by-channel">
+                <h2 id="sales-by-channel">Vendas por canal</h2>
+                @if (data.canais.length) {
+                  <dl>@for (row of data.canais; track row.canal) {
+                    <div><dt>{{status(row.canal)}} · {{row.pedidos}} pedidos</dt><dd>{{currency(row.valor)}}</dd></div>
+                  }</dl>
+                } @else {
+                  <div class="dashboard-empty">
+                    <svg class="icon" aria-hidden="true"><use href="/icons.svg#store"/></svg>
+                    <p>Sem vendas pagas no período.</p>
+                  </div>
+                }
+              </section>
+              <section class="card dashboard-card dashboard-card--detail" aria-labelledby="low-stock">
+                <h2 id="low-stock">Baixo estoque</h2>
+                @if (data.baixoEstoque.length) {
+                  <dl>@for (row of data.baixoEstoque; track row.sku) {
+                    <div><dt>{{row.nome}}<small>{{row.sku}}</small></dt><dd>{{row.disponivel}} un.</dd></div>
+                  }</dl>
+                } @else {
+                  <div class="dashboard-empty">
+                    <svg class="icon" aria-hidden="true"><use href="/icons.svg#package"/></svg>
+                    <p>Nenhum alerta de estoque.</p>
+                  </div>
+                }
+              </section>
+              <section class="card dashboard-card dashboard-card--detail" aria-labelledby="best-sellers">
+                <h2 id="best-sellers">Mais vendidos</h2>
+                @if (data.destaques.length) {
+                  <dl>@for (row of data.destaques; track row.nome) {
+                    <div><dt>{{row.nome}}</dt><dd>{{row.unidades}} un.</dd></div>
+                  }</dl>
+                } @else {
+                  <div class="dashboard-empty">
+                    <svg class="icon" aria-hidden="true"><use href="/icons.svg#tag"/></svg>
+                    <p>Sem vendas para exibir.</p>
+                  </div>
+                }
+              </section>
             </div>
           }
         }
@@ -86,70 +170,166 @@
           </div>
         }
         @case ('catalogo') {
-          <div class="toolbar"><input aria-label="Buscar produto" placeholder="Buscar por nome ou SKU" [ngModel]="search()" (ngModelChange)="search.set($event)"><button class="primary" (click)="product()">Novo produto</button></div>
-          @if (editProduct()!==undefined) {
-            <section class="card editor"><div class="card-head"><h2>{{editProduct()?'Editar produto':'Novo produto'}}</h2><button class="outline compact" (click)="editProduct.set(undefined)">Fechar</button></div>
-              <form class="form columns" (ngSubmit)="saveProduct()" #edit="ngForm">
-                <label>Nome<input [ngModel]="productForm.nome" (ngModelChange)="productSlug($event)" name="nome" maxlength="100" required></label>
-                <label>Identificador na URL<input [(ngModel)]="productForm.slug" name="slug" maxlength="110" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required></label>
-                <label class="span">Descrição<textarea [(ngModel)]="productForm.descricao" name="descricao" required maxlength="5000"></textarea></label>
-                <label>Marca<select [(ngModel)]="productForm.marcaId" name="marca"><option [ngValue]="null">Sem marca</option>@for (m of refs().marcas; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
-                <label>Fornecedor<select [(ngModel)]="productForm.fornecedorId" name="fornecedor"><option [ngValue]="null">Sem fornecedor</option>@for (m of refs().fornecedores ?? []; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
-                <label>Categorias<select multiple [(ngModel)]="productForm.categorias" name="categorias" required>@for (m of refs().categorias; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
-                <label>Coleções<select multiple [(ngModel)]="productForm.colecoes" name="colecoes">@for (m of refs().colecoes; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
-                <label>Preço base (R$)<input type="number" min="0.01" step=".01" [(ngModel)]="productForm.precoBase" name="preco"></label>
-                <div class="inline">
-                  <label class="check"><input type="checkbox" [(ngModel)]="productForm.ativo" name="ativo" [disabled]="editProduct()===null"> Publicado</label>
-                  <label class="check"><input type="checkbox" [(ngModel)]="productForm.destaque" name="destaque"> Destaque</label>
-                </div>
-                <label class="span">Imagens (uma URL HTTPS ou caminho /media/ por linha)<textarea [(ngModel)]="productForm.imagens" name="imagens" placeholder="/media/camiseta.jpg"></textarea></label>
-                <button class="primary" [disabled]="busy() || edit.invalid">Salvar produto</button>
-              </form>
-            </section>
-          }
-          @if (editVariant(); as current) {
-            <section class="card editor"><div class="card-head"><h2>{{current.variant?'Editar variação':'Nova variação'}}</h2><button class="outline compact" (click)="editVariant.set(null)">Fechar</button></div>
-              <form class="form columns" (ngSubmit)="saveVariant()" #variantEdit="ngForm">
-                <label>SKU<input [(ngModel)]="variantForm.sku" name="sku" maxlength="60" required></label>
-                <label>Código de barras<input [(ngModel)]="variantForm.codigoBarras" name="codigo" maxlength="60"></label>
-                <label>Preço próprio (R$)<input type="number" min=".01" step=".01" [(ngModel)]="variantForm.preco" name="preco"></label>
-                <label>Alerta abaixo de<input type="number" min="0" max="999999" [(ngModel)]="variantForm.limiteBaixo" name="limite" required></label>
-                @for (group of attrGroups(); track group[0]) {
-                  <label>{{group[1]}}<select [(ngModel)]="variantForm.valores[group[0]]" [name]="'attr'+group[0]">
-                    <option [ngValue]="null">Sem valor</option>
-                    @for (value of refs().atributos; track value.id) { @if (value.atributoId===group[0]) { <option [ngValue]="value.id">{{value.valor}}</option> } }
-                  </select></label>
+          @if (editProduct() === undefined) {
+            <div class="toolbar registry-toolbar">
+              <input type="search" aria-label="Buscar produto" placeholder="Buscar por nome ou SKU"
+                [ngModel]="search()" (ngModelChange)="search.set($event)">
+              <button type="button" class="primary" [disabled]="busy()" (click)="product()">Novo produto</button>
+            </div>
+            <section class="card registry-card" aria-label="Produtos cadastrados">
+              <ul class="record-list">
+                @for (p of visibleProducts(); track p.id) {
+                  <li>
+                    <button type="button" class="record-row product-row" [disabled]="busy()" (click)="product(p)" [attr.aria-label]="'Abrir ' + p.nome">
+                      <span class="record-thumb">
+                        @if (p.imagens[0]; as cover) {
+                          <img [src]="cover" alt="" loading="lazy">
+                        } @else {
+                          <svg class="icon" aria-hidden="true"><use href="/icons.svg#package"/></svg>
+                        }
+                      </span>
+                      <span class="record-title"><strong>{{p.nome}}</strong><small>{{p.slug}}</small></span>
+                      <span class="record-meta">{{p.variacoes.length}} {{p.variacoes.length === 1 ? 'variação' : 'variações'}}</span>
+                      <span class="badge" [class.badge-active]="p.ativo">{{p.ativo ? 'Publicado' : 'Rascunho'}}</span>
+                      <svg class="icon record-arrow" aria-hidden="true"><use href="/icons.svg#chevron-right"/></svg>
+                    </button>
+                  </li>
+                } @empty {
+                  @if (!busy()) { <li class="registry-empty">Nenhum produto encontrado.</li> }
                 }
-                <label class="check"><input type="checkbox" [(ngModel)]="variantForm.ativo" name="ativo"> Variação ativa</label>
-                <button class="primary" [disabled]="busy() || variantEdit.invalid">Salvar variação</button>
+              </ul>
+            </section>
+          } @else {
+            <button type="button" class="outline product-back" [disabled]="busy()" (click)="closeProduct()">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>
+              Voltar ao catálogo
+            </button>
+            <section class="card product-detail" aria-labelledby="product-title">
+              <div class="product-detail-heading">
+                <h2 id="product-title">{{activeProduct()?.nome || (editProduct() === null ? 'Novo produto' : productForm.nome)}}</h2>
+                <span class="badge" [class.badge-active]="activeProduct()?.ativo">{{activeProduct()?.ativo ? 'Publicado' : 'Rascunho'}}</span>
+              </div>
+              <div class="product-tabs" role="tablist" aria-label="Seções do produto" (keydown)="moveProductTab($event, infoTab, variationsTab)">
+                <button #infoTab type="button" role="tab" id="product-info-tab" aria-controls="product-info-panel"
+                  [attr.aria-selected]="productPanel() === 'information'" [attr.tabindex]="productPanel() === 'information' ? 0 : -1"
+                  [disabled]="busy()" (click)="productPanel.set('information')">Informações</button>
+                <button #variationsTab type="button" role="tab" id="product-variants-tab" aria-controls="product-variants-panel"
+                  [attr.aria-selected]="productPanel() === 'variants'" [attr.tabindex]="productPanel() === 'variants' ? 0 : -1"
+                  [disabled]="busy() || editProduct() === null" (click)="productPanel.set('variants')">Variações</button>
+              </div>
+              <section class="product-panel" id="product-info-panel" role="tabpanel" aria-labelledby="product-info-tab"
+                [hidden]="productPanel() !== 'information'">
+              <form (ngSubmit)="saveProduct()" #edit="ngForm">
+                <fieldset class="form columns image-form" [disabled]="busy()">
+                  <label>Nome<input [ngModel]="productForm.nome" (ngModelChange)="productSlug($event)" name="nome" maxlength="100" required></label>
+                  <label>Identificador na URL<input [(ngModel)]="productForm.slug" name="slug" maxlength="110" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required></label>
+                  <label class="span">Descrição<textarea [(ngModel)]="productForm.descricao" name="descricao" required maxlength="5000"></textarea></label>
+                  <label>Marca<select [(ngModel)]="productForm.marcaId" name="marca"><option [ngValue]="null">Sem marca</option>@for (m of refs().marcas; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                  <label>Fornecedor<select [(ngModel)]="productForm.fornecedorId" name="fornecedor"><option [ngValue]="null">Sem fornecedor</option>@for (m of refs().fornecedores ?? []; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                  <label>Categorias<select multiple [(ngModel)]="productForm.categorias" name="categorias" required>@for (m of refs().categorias; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                  <label>Coleções<select multiple [(ngModel)]="productForm.colecoes" name="colecoes">@for (m of refs().colecoes; track m.id) { <option [ngValue]="m.id">{{m.nome}}</option> }</select></label>
+                  <label>Preço base (R$)<input type="number" min="0.01" step=".01" [(ngModel)]="productForm.precoBase" name="preco"></label>
+                  <div class="inline">
+                    <label class="check"><input type="checkbox" [(ngModel)]="productForm.ativo" name="ativo" [disabled]="editProduct()===null"> Publicado</label>
+                    <label class="check"><input type="checkbox" [(ngModel)]="productForm.destaque" name="destaque"> Destaque</label>
+                  </div>
+                  <label class="span">
+                    Imagens do produto
+                    <input type="file" [accept]="imageAccept" multiple (change)="chooseProductImages(productFiles)" #productFiles
+                      [disabled]="productForm.imagens.length >= maxProductImages" aria-describedby="product-image-help">
+                    <small id="product-image-help">JPEG, PNG ou WebP. Até {{maxProductImages}} imagens de 5 MB cada. A primeira é a capa.</small>
+                  </label>
+                  @if (productForm.imagens.length) {
+                    <ul class="image-gallery span" aria-label="Ordem das imagens do produto">
+                      @for (image of productForm.imagens; track image; let position = $index; let first = $first; let last = $last) {
+                        <li>
+                          <img [src]="image.src" alt="">
+                          <small [title]="image.name">{{image.name}}</small>
+                          <div class="image-actions">
+                            <button type="button" class="outline compact" [disabled]="first" (click)="moveProductImage(position, -1)"
+                              [attr.aria-label]="'Mover ' + image.name + ' para antes'">↑</button>
+                            <button type="button" class="outline compact" [disabled]="last" (click)="moveProductImage(position, 1)"
+                              [attr.aria-label]="'Mover ' + image.name + ' para depois'">↓</button>
+                            <button type="button" class="link" (click)="removeProductImage(position)"
+                              [attr.aria-label]="'Remover ' + image.name">Remover</button>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <button class="primary" [disabled]="busy() || edit.invalid">Salvar produto</button>
+                </fieldset>
               </form>
+              </section>
+              <section class="product-panel" id="product-variants-panel" role="tabpanel" aria-labelledby="product-variants-tab"
+                [hidden]="productPanel() !== 'variants'">
+                <div class="card-head">
+                  <h3>Variações cadastradas</h3>
+                  <button type="button" class="primary" [disabled]="busy()" (click)="variant()">Nova variação</button>
+                </div>
+                <ul class="record-list">
+                  @for (v of activeProduct()?.variacoes ?? []; track v.id) {
+                    <li class="record-row">
+                      <span class="record-title"><strong>{{v.sku}}</strong><small>{{attrs(v)}}</small></span>
+                      <span class="record-meta">{{v.disponivel}} disponíveis</span>
+                      <span class="badge" [class.badge-active]="v.ativo">{{v.ativo ? 'Ativa' : 'Inativa'}}</span>
+                      <button type="button" class="outline compact" [disabled]="busy()" (click)="variant(v)" [attr.aria-label]="'Editar ' + v.sku">Editar</button>
+                    </li>
+                  } @empty {
+                    <li class="registry-empty">Nenhuma variação cadastrada.</li>
+                  }
+                </ul>
+              </section>
             </section>
           }
-          <section class="card">
-            @for (p of visibleProducts(); track p.id) {
-              <details class="product-group">
-                <summary><span>{{p.nome}} <small>{{p.ativo?'Publicado':'Rascunho'}}</small></span><span>{{p.variacoes.length}} variações</span></summary>
-                <div class="inline"><button class="outline compact" (click)="product(p)">Editar produto</button><button class="outline compact" (click)="variant(p)">Nova variação</button></div>
-                @for (v of p.variacoes; track v.id) { <div class="row-line"><span>{{v.sku}} · {{attrs(v)}} <small>{{v.ativo?'Ativa':'Inativa'}} · {{v.disponivel}} disponíveis</small></span><button class="link" (click)="variant(p,v)">Editar</button></div> }
-              </details>
-            } @empty { <p class="muted">Nenhum produto encontrado.</p> }
+        }
+        @case ('categorias') {
+          <div class="toolbar registry-toolbar">
+            <input type="search" aria-label="Buscar categoria" placeholder="Buscar por nome ou identificador"
+              [ngModel]="search()" (ngModelChange)="search.set($event)">
+            <button type="button" class="primary" [disabled]="busy()" (click)="category()">Nova categoria</button>
+          </div>
+          <section class="card registry-card" aria-label="Categorias cadastradas">
+            <ul class="record-list">
+              @for (c of visibleCategories(); track c.id) {
+                <li class="record-row">
+                  <span class="record-thumb">
+                    @if (c.imagem; as image) {
+                      <img [src]="image" alt="" loading="lazy">
+                    } @else {
+                      <svg class="icon" aria-hidden="true"><use href="/icons.svg#tag"/></svg>
+                    }
+                  </span>
+                  <span class="record-title"><strong>{{c.nome}}</strong><small>{{c.slug}}</small></span>
+                  @if (c.paiId != null) {
+                    <span class="record-meta">{{categoryById().get(c.paiId)?.nome}}</span>
+                  }
+                  <span class="badge" [class.badge-active]="c.ativo">{{c.ativo ? 'Ativa' : 'Inativa'}}</span>
+                  <button type="button" class="outline compact" [disabled]="busy()" (click)="category(c)" [attr.aria-label]="'Editar ' + c.nome">Editar</button>
+                </li>
+              } @empty {
+                @if (!busy()) { <li class="registry-empty">Nenhuma categoria encontrada.</li> }
+              }
+            </ul>
           </section>
-          <section class="grid-two editor">
-            <details class="card"><summary>Cadastrar categoria</summary>
-              <form class="form" (ngSubmit)="saveCategory()" #catForm="ngForm">
-                <label>Nome<input [(ngModel)]="categoryForm.nome" name="nome" required maxlength="100"></label>
-                <label>Identificador na URL<input [(ngModel)]="categoryForm.slug" name="slug" required maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label>
-                <label>Categoria superior<select [(ngModel)]="categoryForm.paiId" name="categoria"><option [ngValue]="null">Nenhuma</option>@for (c of refs().categorias; track c.id) { <option [ngValue]="c.id">{{c.nome}}</option> }</select></label>
-                <button class="outline" [disabled]="busy() || catForm.invalid">Adicionar categoria</button>
-              </form>
-            </details>
-            <details class="card"><summary>Cadastrar fornecedor</summary>
-              <form class="form" (ngSubmit)="saveSupplier()" #supplier="ngForm">
-                <label>Nome<input [(ngModel)]="supplierForm.nome" name="nome" maxlength="100" required></label>
-                <label>E-mail<input name="email" type="email" [(ngModel)]="supplierForm.email" maxlength="254"></label>
-                <button class="outline" [disabled]="busy() || supplier.invalid">Adicionar fornecedor</button>
-              </form>
-            </details>
+        }
+        @case ('fornecedores') {
+          <div class="toolbar registry-toolbar">
+            <input type="search" aria-label="Buscar fornecedor" placeholder="Buscar por nome ou e-mail"
+              [ngModel]="search()" (ngModelChange)="search.set($event)">
+            <button type="button" class="primary" [disabled]="busy()" (click)="supplier()">Novo fornecedor</button>
+          </div>
+          <section class="card registry-card" aria-label="Fornecedores cadastrados">
+            <ul class="record-list">
+              @for (s of visibleSuppliers(); track s.id) {
+                <li class="record-row">
+                  <span class="record-title"><strong>{{s.nome}}</strong><small>{{s.email || 'Sem e-mail'}}</small></span>
+                  <button type="button" class="outline compact" [disabled]="busy()" (click)="supplier(s)" [attr.aria-label]="'Editar ' + s.nome">Editar</button>
+                </li>
+              } @empty {
+                @if (!busy()) { <li class="registry-empty">Nenhum fornecedor encontrado.</li> }
+              }
+            </ul>
           </section>
         }
         @case ('estoque') {
@@ -278,11 +458,26 @@
         }
         @case ('conteudo') {
           <section class="card narrow"><h2>Banner da vitrine</h2>
-            <form class="form" (ngSubmit)="saveBanner()" #bannerEditor="ngForm">
+            <form (ngSubmit)="saveBanner()" #bannerEditor="ngForm">
+              <fieldset class="form image-form" [disabled]="busy()">
               <label>Título<input name="titulo" [(ngModel)]="banner.titulo" maxlength="100" required></label>
-              <label>Imagem (URL HTTPS ou caminho /media/)<input name="imagem" [(ngModel)]="banner.imagem" maxlength="255" required></label>
+              <label>
+                Imagem do banner
+                <input type="file" [accept]="imageAccept" (change)="chooseBannerImage(bannerFile)" #bannerFile
+                  aria-describedby="banner-image-help">
+                <small id="banner-image-help">JPEG, PNG ou WebP de até 5 MB.</small>
+              </label>
+              @if (bannerImage?.src || banner.imagem; as preview) {
+                <img class="banner-preview" [src]="preview" alt="Prévia do banner">
+              }
+              @if (bannerImage; as draft) {
+                <div class="image-actions"><small>{{draft.name}}</small>
+                  <button type="button" class="link" (click)="clearBannerImage()">Cancelar troca</button>
+                </div>
+              }
               <label class="check"><input type="checkbox" name="ativo" [(ngModel)]="banner.ativo"> Exibir na vitrine</label>
-              <button class="primary" [disabled]="busy() || bannerEditor.invalid">Salvar banner</button>
+              <button class="primary" [disabled]="busy() || bannerEditor.invalid || (!banner.imagem && !bannerImage)">Salvar banner</button>
+              </fieldset>
             </form>
           </section>
         }
@@ -294,5 +489,93 @@
         }
       }
     </main>
+    <dialog #catalogDialog class="catalog-dialog" aria-labelledby="catalog-dialog-title" (cancel)="cancelCatalogEditor($event)">
+      @if (catalogEditor(); as editor) {
+        <div class="card-head">
+          <h2 id="catalog-dialog-title">
+            @switch (editor.kind) {
+              @case ('category') { {{editor.id === null ? 'Nova categoria' : 'Editar categoria'}} }
+              @case ('supplier') { {{editor.id === null ? 'Novo fornecedor' : 'Editar fornecedor'}} }
+              @case ('variant') { {{editor.id === null ? 'Nova variação' : 'Editar variação'}} }
+            }
+          </h2>
+          <button type="button" class="outline compact icon-button" aria-label="Fechar janela"
+            [disabled]="busy()" (click)="closeCatalogEditor()">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#close"/></svg>
+          </button>
+        </div>
+        @if (editorError()) { <p class="alert" role="alert">{{editorError()}}</p> }
+        @if (busy()) { <p class="busy" role="status">{{uploadStatus() || 'Salvando…'}}</p> }
+        @switch (editor.kind) {
+          @case ('category') {
+            <form (ngSubmit)="saveCategory()" #categoryEdit="ngForm">
+              <fieldset class="form image-form" [disabled]="busy()">
+                <label>Nome<input [(ngModel)]="categoryForm.nome" name="nome" required maxlength="100" autofocus></label>
+                <label>Identificador na URL<input [(ngModel)]="categoryForm.slug" name="slug" required maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label>
+                <label>Categoria superior
+                  <select [(ngModel)]="categoryForm.paiId" name="categoria">
+                    <option [ngValue]="null">Nenhuma</option>
+                    @for (parent of parentChoices(); track parent.id) { <option [ngValue]="parent.id">{{parent.nome}}</option> }
+                  </select>
+                </label>
+                <label>
+                  Foto da categoria
+                  <input type="file" [accept]="imageAccept" (change)="chooseCategoryImage(categoryFile)" #categoryFile
+                    aria-describedby="category-image-help">
+                  <small id="category-image-help">JPEG, PNG ou WebP de até 5 MB.</small>
+                </label>
+                @if (categoryImage; as image) {
+                  <div class="category-photo">
+                    <img [src]="image.src" alt="Prévia da foto da categoria">
+                    <button type="button" class="link" (click)="clearCategoryImage()">Remover foto</button>
+                  </div>
+                }
+                <div class="dialog-actions">
+                  <button type="button" class="outline" (click)="closeCatalogEditor()">Cancelar</button>
+                  <button class="primary" [disabled]="busy() || categoryEdit.invalid">Salvar categoria</button>
+                </div>
+              </fieldset>
+            </form>
+          }
+          @case ('supplier') {
+            <form (ngSubmit)="saveSupplier()" #supplierEdit="ngForm">
+              <fieldset class="form image-form" [disabled]="busy()">
+                <label>Nome<input [(ngModel)]="supplierForm.nome" name="nome" maxlength="100" required autofocus></label>
+                <label>E-mail<input [(ngModel)]="supplierForm.email" name="email" type="email" maxlength="254" email></label>
+                <div class="dialog-actions">
+                  <button type="button" class="outline" (click)="closeCatalogEditor()">Cancelar</button>
+                  <button class="primary" [disabled]="busy() || supplierEdit.invalid">Salvar fornecedor</button>
+                </div>
+              </fieldset>
+            </form>
+          }
+          @case ('variant') {
+            <form (ngSubmit)="saveVariant()" #variantEdit="ngForm">
+              <fieldset class="form columns image-form" [disabled]="busy()">
+                <label>SKU<input [(ngModel)]="variantForm.sku" name="sku" maxlength="60" required autofocus></label>
+                <label>Código de barras<input [(ngModel)]="variantForm.codigoBarras" name="codigo" maxlength="60"></label>
+                <label>Preço próprio (R$)<input type="number" min=".01" step=".01" [(ngModel)]="variantForm.preco" name="preco"></label>
+                <label>Alerta abaixo de<input type="number" min="0" max="999999" [(ngModel)]="variantForm.limiteBaixo" name="limite" required></label>
+                @for (group of attrGroups(); track group[0]) {
+                  <label>{{group[1]}}
+                    <select [(ngModel)]="variantForm.valores[group[0]]" [name]="'attr' + group[0]">
+                      <option [ngValue]="null">Sem valor</option>
+                      @for (value of refs().atributos; track value.id) {
+                        @if (value.atributoId === group[0]) { <option [ngValue]="value.id">{{value.valor}}</option> }
+                      }
+                    </select>
+                  </label>
+                }
+                <label class="check span"><input type="checkbox" [(ngModel)]="variantForm.ativo" name="ativo"> Variação ativa</label>
+                <div class="dialog-actions span">
+                  <button type="button" class="outline" (click)="closeCatalogEditor()">Cancelar</button>
+                  <button class="primary" [disabled]="busy() || variantEdit.invalid">Salvar variação</button>
+                </div>
+              </fieldset>
+            </form>
+          }
+        }
+      }
+    </dialog>
   </div>
 }

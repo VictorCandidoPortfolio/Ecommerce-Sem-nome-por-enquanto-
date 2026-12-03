@@ -39,7 +39,10 @@
             "outputPath": "dist/admin",
             "index": "admin/src/index.html",
             "tsConfig": "admin/tsconfig.app.json",
-            "assets": [{ "glob": "**/*", "input": "admin/public" }],
+            "assets": [
+              { "glob": "**/*", "input": "admin/public" },
+              { "glob": "*.{jpg,png,webp,woff2,txt}", "input": "storefront/public/media", "output": "/media/" }
+            ],
             "styles": ["admin/src/styles.css"],
             "serviceWorker": "admin/ngsw-config.json",
             "optimization": { "scripts": true, "styles": true, "fonts": false }

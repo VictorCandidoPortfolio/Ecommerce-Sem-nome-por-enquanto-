@@ -1,11 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AfterSale, Api, Banner, CartQuantity, currency, message, Order, Product, References, searchKey, Session, status, User, Variant } from '../../shared/api';
 
-type Tab = 'dashboard'|'pedidos'|'catalogo'|'estoque'|'pdv'|'caixa'|'pos-venda'|'conteudo'|'auditoria';
+type Tab = 'dashboard'|'pedidos'|'catalogo'|'categorias'|'fornecedores'|'estoque'|'pdv'|'caixa'|'pos-venda'|'conteudo'|'auditoria';
+type ProductPanel = 'information' | 'variants';
+type CatalogEditor = { kind: 'category' | 'supplier' | 'variant'; id: number | null };
+type Category = { id: number; nome: string; slug: string; paiId?: number; ativo: boolean; imagem?: string };
+type Supplier = { id: number; nome: string; email?: string };
 type Method = 'DINHEIRO'|'PIX'|'CREDITO'|'DEBITO';
+type ImageDraft = { src: string; name: string; file?: File };
 type ProductForm = { nome:string; slug:string; descricao:string; marcaId:number|null; fornecedorId:number|null; precoBase:number|null;
-  ativo:boolean; destaque:boolean; categorias:number[]; colecoes:number[]; imagens:string };
+  ativo:boolean; destaque:boolean; categorias:number[]; colecoes:number[]; imagens:ImageDraft[] };
 type VariantForm = { sku:string; codigoBarras:string; preco:number|null; ativo:boolean; valores:Record<number,number|null>; limiteBaixo:number };
 type StockLog = { tipo:string; fisico:number; reservado:number; motivo:string; criadoEm:string; responsavel?:string };
 type Audit = { id:number; acao:string; entidade:string; entidadeId:number; motivo?:string; ocorridoEm:string; nome?:string };
@@ -21,16 +26,24 @@ type Dashboard = {
 };
 type StockRow = { product:Product; variant:Variant };
 const METHODS: Method[] = ['DINHEIRO','PIX','CREDITO','DEBITO'];
-const cleanProduct = ():ProductForm => ({nome:'',slug:'',descricao:'',marcaId:1,fornecedorId:null,precoBase:null,ativo:false,destaque:false,categorias:[],colecoes:[],imagens:''});
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PRODUCT_IMAGES = 12;
+const cleanProduct = ():ProductForm => ({nome:'',slug:'',descricao:'',marcaId:1,fornecedorId:null,precoBase:null,ativo:false,destaque:false,categorias:[],colecoes:[],imagens:[]});
 const cleanVariant = ():VariantForm => ({sku:'',codigoBarras:'',preco:null,ativo:true,valores:{},limiteBaixo:3});
 const emptyPayments = ():Record<Method,number> => ({DINHEIRO:0,PIX:0,CREDITO:0,DEBITO:0});
+
+class ImageReadError extends Error {}
 
 @Component({selector:'vr-admin',imports:[FormsModule],templateUrl:'./admin.html'})
 export class Admin {
   private readonly api = inject(Api);
+  private readonly injector = inject(Injector);
+  private readonly catalogDialog = viewChild<ElementRef<HTMLDialogElement>>('catalogDialog');
   readonly user = signal<User|null>(null);
   readonly tab = signal<Tab>('dashboard');
   readonly busy = signal(false);
+  readonly uploadStatus = signal('');
   readonly error = signal('');
   readonly success = signal('');
   readonly online = signal(navigator.onLine);
@@ -48,24 +61,53 @@ export class Admin {
   readonly cart = signal<(CartQuantity & { nome:string; sku:string; preco:number; disponivel:number })[]>([]);
   readonly receipt = signal<Order|null>(null);
   readonly editProduct = signal<number|null|undefined>(undefined);
-  readonly editVariant = signal<{product:number;variant:number|null}|null>(null);
+  readonly productPanel = signal<ProductPanel>('information');
+  readonly activeProduct = computed(()=>this.products().find(product=>product.id === this.editProduct()));
+  readonly catalogEditor = signal<CatalogEditor | null>(null);
+  readonly editorError = signal('');
+  readonly categories = signal<Category[]>([]);
+  readonly suppliers = signal<Supplier[]>([]);
+  readonly categoryById = computed(()=>new Map(this.categories().map(category=>[category.id, category])));
+  readonly parentChoices = computed(()=>{
+    const currentId = this.catalogEditor()?.id;
+    const categoryById = this.categoryById();
+    const currentParent = currentId == null ? undefined : categoryById.get(currentId)?.paiId;
+    return this.categories().filter(category=>{
+      if (category.id === currentParent && category.id !== currentId) return true;
+      if (!category.ativo) return false;
+      const seen = new Set<number>();
+      let cursor: Category | undefined = category;
+      while (cursor) {
+        if (cursor.id === currentId || seen.has(cursor.id)) return false;
+        seen.add(cursor.id);
+        cursor = cursor.paiId == null ? undefined : categoryById.get(cursor.paiId);
+      }
+      return true;
+    });
+  });
   readonly editStock = signal<StockRow|null>(null);
   readonly stockLog = signal<StockLog[]>([]);
   readonly selectedRequest = signal<number|null>(null);
   readonly methods = METHODS;
+  readonly imageAccept = IMAGE_TYPES.join(',');
+  readonly maxProductImages = MAX_PRODUCT_IMAGES;
   readonly navigation: {id:Tab;label:string;icon:string;permission?:string}[] = [
-    {id:'dashboard',label:'Visão geral',icon:'◫'},
-    {id:'pedidos',label:'Pedidos',icon:'▤',permission:'PEDIDOS'},
-    {id:'catalogo',label:'Catálogo',icon:'▦',permission:'CATALOGO'},
-    {id:'estoque',label:'Estoque',icon:'▥',permission:'ESTOQUE'},
-    {id:'pdv',label:'Frente de caixa',icon:'▱',permission:'CAIXA'},
-    {id:'caixa',label:'Sessão de caixa',icon:'▣',permission:'CAIXA'},
-    {id:'pos-venda',label:'Pós-venda',icon:'↺',permission:'PEDIDOS'},
-    {id:'conteudo',label:'Conteúdo',icon:'◇',permission:'CATALOGO'},
-    {id:'auditoria',label:'Auditoria',icon:'◷'}
+    {id:'dashboard',label:'Visão geral',icon:'dashboard'},
+    {id:'pedidos',label:'Pedidos',icon:'cart',permission:'PEDIDOS'},
+    {id:'catalogo',label:'Catálogo',icon:'grid',permission:'CATALOGO'},
+    {id:'categorias',label:'Categorias',icon:'tag',permission:'CATALOGO'},
+    {id:'fornecedores',label:'Fornecedores',icon:'truck',permission:'CATALOGO'},
+    {id:'estoque',label:'Estoque',icon:'package',permission:'ESTOQUE'},
+    {id:'pdv',label:'Frente de caixa',icon:'monitor',permission:'CAIXA'},
+    {id:'caixa',label:'Sessão de caixa',icon:'cash',permission:'CAIXA'},
+    {id:'pos-venda',label:'Pós-venda',icon:'refresh',permission:'PEDIDOS'},
+    {id:'conteudo',label:'Conteúdo',icon:'content',permission:'CATALOGO'},
+    {id:'auditoria',label:'Auditoria',icon:'shield'}
   ];
   readonly accessible = computed(()=>this.navigation.filter(t=>!t.permission || this.user()?.permissoes.includes(t.permission)));
   readonly visibleProducts = computed(()=>this.products().filter(p=>searchKey(p.nome+' '+p.variacoes.map(v=>v.sku).join(' ')).includes(searchKey(this.search()))));
+  readonly visibleCategories = computed(()=>this.categories().filter(c=>searchKey(c.nome+' '+c.slug).includes(searchKey(this.search()))));
+  readonly visibleSuppliers = computed(()=>this.suppliers().filter(s=>searchKey(s.nome+' '+(s.email ?? '')).includes(searchKey(this.search()))));
   readonly stock = computed(()=>this.visibleProducts().flatMap(product=>product.variacoes.map(variant=>({product,variant}))));
   readonly posMatches = computed(()=>this.posProducts().flatMap(product=>product.variacoes.filter(v=>v.ativo).map(variant=>({product,variant})))
     .filter(({product,variant})=>searchKey([product.nome,variant.sku,variant.codigoBarras].join(' ')).includes(searchKey(this.posTerm()))).slice(0,30));
@@ -80,7 +122,9 @@ export class Admin {
   variantForm = cleanVariant();
   stockForm = { quantidade:0,motivo:'',custoEntrada:null as number|null };
   banner: Banner = { titulo:'',imagem:'',ativo:false };
+  bannerImage: ImageDraft | null = null;
   categoryForm = { nome:'',slug:'',paiId:null as number|null };
+  categoryImage: ImageDraft | null = null;
   supplierForm = { nome:'',email:'' };
   openAmount = 0;
   movement = { tipo:'SUPRIMENTO',valor:0,motivo:'' };
@@ -119,6 +163,9 @@ export class Admin {
     this.tab.set('dashboard');
     this.cart.set([]);
     this.receipt.set(null);
+    this.closeProduct();
+    this.closeCatalogEditor();
+    this.clearBannerImage();
   }
 
   async select(tab: Tab) {
@@ -126,8 +173,9 @@ export class Admin {
     this.search.set('');
     this.success.set('');
     this.order.set(null);
-    this.editProduct.set(undefined);
-    this.editVariant.set(null);
+    this.closeProduct();
+    this.closeCatalogEditor();
+    this.clearBannerImage();
     this.editStock.set(null);
     this.selectedRequest.set(null);
     await this.refresh();
@@ -143,6 +191,8 @@ export class Admin {
         this.refs.set(await this.api.get<References>('/gestao/referencias'));
         this.products.set(await this.api.get<Product[]>('/gestao/produtos'));
         break;
+      case 'categorias': this.categories.set(await this.api.get<Category[]>('/gestao/categorias')); break;
+      case 'fornecedores': this.suppliers.set(await this.api.get<Supplier[]>('/gestao/fornecedores')); break;
       case 'estoque': this.products.set(await this.api.get<Product[]>('/gestao/estoque')); break;
       case 'pdv':
         this.register.set(await this.api.get<RegisterSession>('/gestao/caixa'));
@@ -192,13 +242,53 @@ export class Admin {
   }
 
   product(product?: Product) {
-    this.editVariant.set(null);
+    this.closeProduct();
     this.editProduct.set(product?.id ?? null);
     this.productForm = product ? {
       nome:product.nome,slug:product.slug,descricao:product.descricao,marcaId:product.marcaId ?? null,
       fornecedorId:product.fornecedorId ?? null,precoBase:product.precoBase ?? null,ativo:product.ativo,destaque:product.destaque,
-      categorias:product.categorias.map(c=>c.id),colecoes:product.colecoes.map(c=>c.id),imagens:product.imagens.join('\n')
+      categorias:product.categorias.map(c=>c.id),colecoes:product.colecoes.map(c=>c.id),
+      imagens:product.imagens.map((src, index)=>({src, name:'Imagem ' + (index + 1)}))
     } : cleanProduct();
+  }
+
+  closeProduct() {
+    this.productForm.imagens.forEach(image=>this.releaseImagePreview(image));
+    this.productForm = cleanProduct();
+    this.editProduct.set(undefined);
+    this.productPanel.set('information');
+  }
+
+  moveProductTab(event: KeyboardEvent, information: HTMLButtonElement, variants: HTMLButtonElement) {
+    if (variants.disabled || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const showVariants = event.key === 'End' || (event.key !== 'Home' && this.productPanel() === 'information');
+    this.productPanel.set(showVariants ? 'variants' : 'information');
+    (showVariants ? variants : information).focus();
+  }
+
+  chooseProductImages(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+    if (this.productForm.imagens.length + files.length > MAX_PRODUCT_IMAGES) {
+      this.error.set('Cada produto pode ter até ' + MAX_PRODUCT_IMAGES + ' imagens.');
+      return;
+    }
+    if (!this.validateImages(files)) return;
+    this.productForm.imagens.push(...files.map(file=>this.previewImage(file)));
+  }
+
+  removeProductImage(index: number) {
+    const [image] = this.productForm.imagens.splice(index, 1);
+    if (image) this.releaseImagePreview(image);
+  }
+
+  moveProductImage(index: number, offset: -1 | 1) {
+    const images = this.productForm.imagens;
+    const target = index + offset;
+    if (target < 0 || target >= images.length) return;
+    [images[index], images[target]] = [images[target], images[index]];
   }
 
   productSlug(value: string) {
@@ -207,60 +297,114 @@ export class Admin {
   }
 
   async saveProduct() {
+    const id = this.editProduct();
+    if (id === undefined) return;
     await this.run(async()=>{
-      const id = this.editProduct();
-      const payload = {...this.productForm,imagens:this.productForm.imagens.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)};
-      if (id) await this.api.put('/gestao/produtos/'+id,payload);
-      else {
-        const result = await this.api.post<{id:number}>('/gestao/produtos',payload);
-        this.editVariant.set({product:result.id,variant:null});
-        this.variantForm=cleanVariant();
+      const {imagens, ...fields} = this.productForm;
+      for (const [index, image] of imagens.entries()) {
+        if (image.file) imagens[index] = await this.uploadImage(image, image.file);
       }
-      this.editProduct.set(undefined);
+      this.uploadStatus.set('');
+      const payload = {...fields, imagens:imagens.map(image=>image.src)};
+      if (id === null) {
+        const result = await this.api.post<{id:number}>('/gestao/produtos',payload);
+        this.editProduct.set(result.id);
+        this.productPanel.set('variants');
+      } else {
+        await this.api.put('/gestao/produtos/'+id,payload);
+      }
       await this.load();
       this.success.set(id?'Produto atualizado.':'Produto criado. Cadastre a primeira variação e publique quando estiver pronto.');
     });
   }
 
-  variant(product: Product, variant?: Variant) {
-    this.editProduct.set(undefined);
-    this.editVariant.set({product:product.id,variant:variant?.id ?? null});
+  variant(variant?: Variant) {
     this.variantForm = variant ? {
       sku:variant.sku,codigoBarras:variant.codigoBarras ?? '',preco:variant.precoProprio ?? null,ativo:variant.ativo,
       valores:Object.fromEntries(variant.atributos.map(a=>[a.atributoId,a.id])),limiteBaixo:variant.limiteBaixo ?? 3
     } : cleanVariant();
+    this.openCatalogEditor({kind:'variant', id:variant?.id ?? null});
   }
 
   async saveVariant() {
-    const current = this.editVariant();
-    if (!current) return;
-    await this.run(async()=>{
-      const payload = {...this.variantForm,valores:Object.values(this.variantForm.valores).filter(value=>value!==null)};
-      const path = '/gestao/produtos/'+current.product+'/variacoes';
-      if (current.variant) await this.api.put(path+'/'+current.variant,payload);
-      else await this.api.post(path,payload);
-      this.editVariant.set(null);
-      await this.load();
-      this.success.set('Variação salva.');
-    });
+    const id = this.editProduct();
+    if (id == null) return;
+    const payload = {...this.variantForm,valores:Object.values(this.variantForm.valores).filter(value=>value!==null)};
+    await this.saveCatalogEntry('variant', '/gestao/produtos/'+id+'/variacoes', ()=>payload, 'Variação salva.');
+  }
+
+  category(category?: Category) {
+    this.categoryForm = {nome:category?.nome ?? '', slug:category?.slug ?? '', paiId:category?.paiId ?? null};
+    this.clearCategoryImage();
+    if (category?.imagem) this.categoryImage = {src:category.imagem, name:'Foto da categoria'};
+    this.openCatalogEditor({kind:'category', id:category?.id ?? null});
+  }
+
+  chooseCategoryImage(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.validateImages([file], this.editorError)) return;
+    this.clearCategoryImage();
+    this.categoryImage = this.previewImage(file);
+  }
+
+  clearCategoryImage() {
+    if (this.categoryImage) this.releaseImagePreview(this.categoryImage);
+    this.categoryImage = null;
+  }
+
+  supplier(supplier?: Supplier) {
+    this.supplierForm = {nome:supplier?.nome ?? '', email:supplier?.email ?? ''};
+    this.openCatalogEditor({kind:'supplier', id:supplier?.id ?? null});
   }
 
   async saveCategory() {
-    await this.run(async()=>{
-      await this.api.post('/gestao/categorias',this.categoryForm);
-      this.categoryForm={nome:'',slug:'',paiId:null};
-      await this.load();
-      this.success.set('Categoria criada.');
-    });
+    const message = this.catalogEditor()?.id == null ? 'Categoria cadastrada.' : 'Categoria atualizada.';
+    await this.saveCatalogEntry('category', '/gestao/categorias', async()=>{
+      const draft = this.categoryImage;
+      if (draft?.file) this.categoryImage = await this.uploadImage(draft, draft.file);
+      this.uploadStatus.set('');
+      return {...this.categoryForm, imagem:this.categoryImage?.src, removerImagem:this.categoryImage === null};
+    }, message);
   }
 
   async saveSupplier() {
+    const message = this.catalogEditor()?.id == null ? 'Fornecedor cadastrado.' : 'Fornecedor atualizado.';
+    const payload = {...this.supplierForm,email:this.supplierForm.email.trim() || null};
+    await this.saveCatalogEntry('supplier', '/gestao/fornecedores', ()=>payload, message);
+  }
+
+  private openCatalogEditor(editor: CatalogEditor) {
+    this.editorError.set('');
+    this.catalogEditor.set(editor);
+    afterNextRender(()=>{
+      const dialog = this.catalogDialog()?.nativeElement;
+      if (this.catalogEditor() === editor && dialog && !dialog.open) dialog.showModal();
+    }, {injector:this.injector});
+  }
+
+  closeCatalogEditor() {
+    this.catalogDialog()?.nativeElement.close();
+    this.catalogEditor.set(null);
+    this.clearCategoryImage();
+  }
+
+  cancelCatalogEditor(event: Event) {
+    event.preventDefault();
+    if (!this.busy()) this.closeCatalogEditor();
+  }
+
+  private async saveCatalogEntry(kind: CatalogEditor['kind'], path: string, buildPayload: ()=>object | Promise<object>, success: string) {
+    const editor = this.catalogEditor();
+    if (editor?.kind !== kind) return;
     await this.run(async()=>{
-      await this.api.post('/gestao/fornecedores',{ ...this.supplierForm,email:this.supplierForm.email || null });
-      this.supplierForm={nome:'',email:''};
+      const payload = await buildPayload();
+      if (editor.id === null) await this.api.post(path, payload);
+      else await this.api.put(path+'/'+editor.id, payload);
+      this.closeCatalogEditor();
       await this.load();
-      this.success.set('Fornecedor cadastrado.');
-    });
+      this.success.set(success);
+    }, this.editorError);
   }
 
   async inspectStock(row: StockRow) {
@@ -375,9 +519,64 @@ export class Admin {
 
   async saveBanner() {
     await this.run(async()=>{
-      await this.api.put('/gestao/banner',this.banner);
+      const draft = this.bannerImage;
+      if (draft?.file) this.bannerImage = await this.uploadImage(draft, draft.file);
+      this.uploadStatus.set('');
+      const banner = {...this.banner, imagem:this.bannerImage?.src ?? this.banner.imagem};
+      await this.api.put('/gestao/banner',banner);
+      this.banner = banner;
+      this.clearBannerImage();
       this.success.set('Banner atualizado.');
     });
+  }
+
+  chooseBannerImage(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.validateImages([file])) return;
+    this.clearBannerImage();
+    this.bannerImage = this.previewImage(file);
+  }
+
+  clearBannerImage() {
+    if (this.bannerImage) this.releaseImagePreview(this.bannerImage);
+    this.bannerImage = null;
+  }
+
+  private validateImages(files: File[], errorTarget = this.error): boolean {
+    errorTarget.set('');
+    for (const file of files) {
+      if (!IMAGE_TYPES.includes(file.type)) {
+        errorTarget.set('Escolha um arquivo JPEG, PNG ou WebP para a imagem.');
+        return false;
+      }
+      if (!file.size || file.size > MAX_IMAGE_BYTES) {
+        errorTarget.set('O arquivo ' + file.name + ' está vazio ou excede 5 MB.');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private previewImage(file: File): ImageDraft {
+    return {src:URL.createObjectURL(file), name:file.name, file};
+  }
+
+  private releaseImagePreview(image: ImageDraft) {
+    if (image.file) URL.revokeObjectURL(image.src);
+  }
+
+  private async uploadImage(image: ImageDraft, file: File): Promise<ImageDraft> {
+    this.uploadStatus.set('Enviando ' + image.name + '…');
+    const imagemBase64 = await new Promise<string>((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new ImageReadError('Não foi possível ler o arquivo ' + file.name + '.'));
+      reader.readAsDataURL(file);
+    });
+    const {url} = await this.api.post<{url: string}>('/gestao/imagens', {imagemBase64});
+    this.releaseImagePreview(image);
+    return {src:url, name:image.name};
   }
 
   attrs(v: Variant) { return v.atributos.map(a=>a.valor).join(' / ') || 'Padrão'; }
@@ -387,17 +586,26 @@ export class Admin {
   }
   caption() { return this.navigation.find(item=>item.id===this.tab())?.label; }
 
-  private async run(action: ()=>Promise<void>) {
+  private async run(action: ()=>Promise<void>, errorTarget = this.error) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
+    errorTarget.set('');
+    this.success.set('');
     try { await action(); }
     catch (error) {
       if (error && typeof error==='object' && 'status' in error && error.status===401 && this.user()) {
         this.api.save(null);
+        this.closeCatalogEditor();
         this.user.set(null);
+        this.closeProduct();
+        this.clearBannerImage();
       }
-      this.error.set(message(error));
-    } finally { this.busy.set(false); }
+      const target = this.catalogEditor() ? errorTarget : this.error;
+      target.set(error instanceof ImageReadError ? error.message : message(error));
+    } finally {
+      this.uploadStatus.set('');
+      this.busy.set(false);
+    }
   }
 }

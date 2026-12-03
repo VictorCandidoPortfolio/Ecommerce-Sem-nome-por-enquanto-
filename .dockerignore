@@ -3,5 +3,6 @@
 **/.angular
 **/dist
 **/target
+**/application.yml
 .env
 .local

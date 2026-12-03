@@ -1,0 +1,1 @@
+ALTER TABLE categoria ADD COLUMN imagem VARCHAR(255);
